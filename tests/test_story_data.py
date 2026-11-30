@@ -19,7 +19,9 @@ from receipts.site.story_data import (
     headline_counts,
     member_story,
     ranked_list,
+    ranked_seat_label,
     round_money,
+    seat_label,
     stacked_sources,
     waffle_panel,
 )
@@ -133,6 +135,27 @@ def test_ranked_lists_are_sorted_and_cross_checked():
             assert entry['rounded'] == round_money(entry['dirty'])
     assert data['ranked']['house'][0]['name'] == 'Adrian Boafo'
     assert data['ranked']['senate'][0]['name'] == 'Jacky Rosen'
+
+
+def test_ranked_seat_labels_carry_no_chamber_word():
+    data = build_story_data(DATASET, 2026, 2028)
+    for chamber in ('house', 'senate'):
+        for entry in data['ranked'][chamber]:
+            person = next(p for p in DATASET if p['person_key'] == entry['key'])
+            assert entry['seat'] == ranked_seat_label(person)
+            assert 'Senate' not in entry['seat'] and 'House' not in entry['seat']
+    # A Senate row shows the state alone; a House row keeps the full
+    # seat label, district included.
+    for entry in data['ranked']['senate']:
+        person = next(p for p in DATASET if p['person_key'] == entry['key'])
+        assert entry['seat'] == person['state']
+    for entry in data['ranked']['house']:
+        person = next(p for p in DATASET if p['person_key'] == entry['key'])
+        assert entry['seat'] == seat_label(person)
+    # The full seat label still names the chamber where a list mixes
+    # chambers (the member's own seat, the 2028 targets).
+    senate_person = next(p for p in DATASET if (p['chamber_120'] or p['chamber_119']) == 'Senate')
+    assert seat_label(senate_person).endswith('· Senate')
 
 
 def test_stacked_sources_sum_and_cross_check():

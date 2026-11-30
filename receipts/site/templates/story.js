@@ -132,6 +132,16 @@ function sliceProgress(sectionP, index, count){
   if(!(count > 0)) return 0;
   return clamp01(sectionP * count - index);
 }
+
+/* A stacked segment's reveal runs over the first half of its step's
+   progress. The step's card is top-aligned, so its narration sits at
+   the viewport middle as the step activates and has left the middle
+   band by the halfway point; the segment completes by then, in sync
+   with the words, instead of finishing only as the next step takes
+   over. The ends are untouched: 0 before the step, 1 from halfway. */
+function segmentProgress(stepP){
+  return clamp01(stepP * 2);
+}
 /* Scrollama (and the IO fallback below) fire per step crossing; an
    instant jump — Home, End, a scrollbar drag — can cross several steps
    at once and leave the chart on a stale step. After scrolling settles,
@@ -548,9 +558,9 @@ function applyStoryProgress(){
     }
   }
   const segP = {
-    aipac: storyProgressOf('stacked_aipac'),
-    corp: storyProgressOf('stacked_corp'),
-    rest: storyProgressOf('stacked_individual'),
+    aipac: segmentProgress(storyProgressOf('stacked_aipac')),
+    corp: segmentProgress(storyProgressOf('stacked_corp')),
+    rest: segmentProgress(storyProgressOf('stacked_individual')),
   };
   storyScrub.bars.forEach(bar=>{
     SEG_PHASES.forEach(([phase])=>{

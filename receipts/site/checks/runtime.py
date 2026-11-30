@@ -251,6 +251,7 @@ SCRUB_PROBE_JS = r"""
     flagged: house.querySelectorAll('i.flagged').length,
     aipac: segT('seg-aipac'),
     corp: segT('seg-corp'),
+    rest: segT('seg-individual'),
   };
 }
 """
@@ -273,9 +274,18 @@ async () => {
   window.scrollBy(0, 6);
   await sleep(350);
   out.flagFull = probe();
+  scrollStep('stacked_aipac', 0.5);
+  await sleep(350);
+  out.aipacCentre = probe();
+  scrollStep('stacked_corp', 0.25);
+  await sleep(350);
+  out.corpQuarter = probe();
   scrollStep('stacked_corp', 0.5);
   await sleep(350);
-  out.corpHalf = probe();
+  out.corpCentre = probe();
+  scrollStep('stacked_individual', 0.5);
+  await sleep(350);
+  out.indivCentre = probe();
   window.scrollTo(0, 0);
   await sleep(350);
   out.backTop = probe();
@@ -325,6 +335,18 @@ def run_story_scrub_checks(story_path):
             browser.close()
 
 
+def segments_complete_at_centre(desktop):
+    """Each stacked segment is complete while its own step is centred,
+    and the phase before it is exactly complete by then."""
+    return (
+        desktop['aipacCentre']['aipac'] >= 0.9
+        and desktop['corpCentre']['aipac'] == 1
+        and desktop['corpCentre']['corp'] >= 0.9
+        and desktop['indivCentre']['corp'] == 1
+        and desktop['indivCentre']['rest'] >= 0.9
+    )
+
+
 def story_scrub(audit, site):
     """story scrub (the waffle and bars follow the scroll, both layouts)"""
     try:
@@ -347,8 +369,15 @@ def story_scrub(audit, site):
     )
     audit.check(
         'story scrub: the stacked segments reveal in phase order',
-        desktop['corpHalf']['aipac'] == 1 and 0 < desktop['corpHalf']['corp'] < 1,
-        f'aipac {desktop["corpHalf"]["aipac"]}, corp {desktop["corpHalf"]["corp"]}',
+        desktop['corpQuarter']['aipac'] == 1 and 0 < desktop['corpQuarter']['corp'] < 1,
+        f'aipac {desktop["corpQuarter"]["aipac"]}, corp {desktop["corpQuarter"]["corp"]}',
+    )
+    audit.check(
+        'story scrub: each stacked segment completes while its step is centred',
+        segments_complete_at_centre(desktop),
+        f'aipac {desktop["aipacCentre"]["aipac"]} at its centre, '
+        f'corp {desktop["corpCentre"]["corp"]} at its centre, '
+        f'rest {desktop["indivCentre"]["rest"]} at its centre',
     )
     audit.check(
         'story scrub: scrolling back to the top reverses it exactly',
