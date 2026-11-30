@@ -598,6 +598,19 @@ function storyReducedMotion(){
   return typeof window !== 'undefined' && typeof window.matchMedia === 'function'
     && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
+
+/* Turn the beat and member fade transitions on only after the
+   first frames have painted, so the opening step never animates. */
+function enableStoryFades(){
+  const root = typeof document !== 'undefined' ? document.documentElement : null;
+  if(!root || !root.classList) return;
+  const add = ()=>root.classList.add('fades-on');
+  if(typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function'){
+    window.requestAnimationFrame(()=>window.requestAnimationFrame(add));
+  }else if(typeof setTimeout === 'function'){
+    setTimeout(add, 50);
+  }
+}
 function storyNarrow(){
   return typeof window !== 'undefined' && typeof window.matchMedia === 'function'
     && window.matchMedia('(max-width: 760px)').matches;
@@ -745,6 +758,7 @@ function initStory(){
   setStoryStep('waffle_all');
   initStoryScrollCheck();
   initStoryScrub('steps');
+  enableStoryFades();
   /* Scrollama is the step logic; plain IntersectionObserver is only the
      fallback when its script failed to load. Never both at once. */
   if(typeof scrollama !== 'undefined'){

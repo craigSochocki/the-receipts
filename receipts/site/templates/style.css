@@ -141,6 +141,17 @@ h3{font-family:"Newsreader", Georgia, serif; font-size:22px; font-weight:600; ma
 /* Two columns on desktop: pinned graphic left, steps right. */
 .beat-grid{display:grid; grid-template-columns:1.15fr .85fr; gap:0 44px; align-items:start}
 .beat-graphic{position:sticky; top:104px; padding:18px 0 26px}
+/* Under the takeover the beats crossfade: a beat's graphic is
+   hidden until its first step activates, then it fades in while
+   the previous beat's graphic fades out and hides. The states
+   apply the moment the takeover starts; the transitions only join
+   once html.fades-on is set, after the first frames have painted,
+   so nothing animates on page load. The step cards keep their
+   instant, exactly-one-visible switch. */
+html.js.scrolly .beat-graphic{opacity:0; visibility:hidden}
+html.js.scrolly .beat.active .beat-graphic{opacity:1; visibility:visible}
+html.js.scrolly.fades-on .beat-graphic{transition:opacity .4s cubic-bezier(.4,0,.2,1), visibility 0s linear .4s}
+html.js.scrolly.fades-on .beat.active .beat-graphic{transition:opacity .4s cubic-bezier(.4,0,.2,1), visibility 0s}
 .graphic-title{font-family:"Newsreader", Georgia, serif; font-size:clamp(20px, 2.6vw, 26px); font-weight:600; line-height:1.2; margin:0 0 6px}
 .graphic-sub{font-size:14px; color:var(--ink-soft); margin:0 0 18px}
 .beat-steps{padding:6px 0 10px}

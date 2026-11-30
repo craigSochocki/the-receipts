@@ -280,3 +280,16 @@ test('the stacked layout scrubs by section slices; reduced motion keeps final st
   const narrowAt = JS.indexOf('if(storyNarrow())');
   assert.ok(reducedAt !== -1 && narrowAt !== -1 && reducedAt < narrowAt);
 });
+
+test('beat graphics crossfade under the takeover, transitions gated on fades-on', () => {
+  assert.match(rule('html.js.scrolly .beat-graphic'), /opacity\s*:\s*0/);
+  assert.match(rule('html.js.scrolly .beat.active .beat-graphic'), /opacity\s*:\s*1/);
+  // The fade itself only exists once JS adds fades-on after the
+  // first frames, so the opening step never animates.
+  assert.match(
+    rule('html.js.scrolly.fades-on .beat-graphic'),
+    /transition\s*:\s*opacity \.4s/,
+  );
+  assert.match(JS, /fades-on/);
+  assert.match(JS, /enableStoryFades/);
+});
