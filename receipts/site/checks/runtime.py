@@ -619,6 +619,88 @@ def story_scrub_mobile(audit, m, phone):
     )
 
 
+# The iOS address bar collapses and returns mid-scroll, resizing the
+# viewport under the reader; the step heights and pins re-measure on
+# resize. Standing mid-beat with steps above, the reader must stay on
+# the same step with the chart still pinned. The toolbar height is an
+# approximation, not a measured figure.
+ADDRESS_BAR_PX = 80
+RESIZE_STEP = 'stacked_corp'
+
+SCROLL_TO_STEP_CENTRE_JS = r"""
+id => {
+  document.documentElement.style.scrollBehavior = 'auto';
+  const el = document.querySelector('.scrolly-step[data-step="' + id + '"]');
+  const r = el.getBoundingClientRect();
+  window.scrollTo(0, r.top + window.scrollY + r.height * 0.5 - window.innerHeight * 0.5);
+}
+"""
+
+RESIZE_PROBE_JS = r"""
+() => {
+  const pin = document.querySelector('#beat-stacked .beat-pin').getBoundingClientRect();
+  const active = document.querySelector('.scrolly-step.active');
+  return {
+    step: active ? active.getAttribute('data-step') : null,
+    pin: {top: pin.top, bottom: pin.bottom},
+    topbar: {bottom: document.querySelector('.topbar').getBoundingClientRect().bottom},
+    vh: window.innerHeight,
+  };
+}
+"""
+
+
+def run_address_bar_resize(story_path, phone):
+    """Stand mid-beat, then grow and shrink the viewport as the address
+    bar would; the step and pin after each change."""
+    with phone_tab(phone) as tab:
+        errors = []
+        tab.on('pageerror', lambda error: errors.append(str(error)))
+        tab.goto(story_path.resolve().as_uri())
+        tab.wait_for_timeout(700)
+        tab.evaluate(SCROLL_TO_STEP_CENTRE_JS, RESIZE_STEP)
+        tab.wait_for_timeout(350)
+        width, height = tab.viewport_size['width'], tab.viewport_size['height']
+        states = [tab.evaluate(RESIZE_PROBE_JS)]
+        for resized in (height + ADDRESS_BAR_PX, height):
+            tab.set_viewport_size({'width': width, 'height': resized})
+            tab.wait_for_timeout(350)
+            states.append(tab.evaluate(RESIZE_PROBE_JS))
+        if errors:
+            raise RuntimeError(f'page errors: {errors}')
+        return states
+
+
+def holds_step_and_pin(states):
+    first = states[0]
+    return all(
+        state['step'] == RESIZE_STEP
+        and pin_in_view(state['pin'], state['topbar'], state['vh'])
+        and abs(state['pin']['top'] - first['pin']['top']) <= 2
+        for state in states
+    )
+
+
+def address_bar_resize(audit, site):
+    """address-bar resize under WebKit: same step, chart still pinned"""
+    label = (
+        f'story scrub (phone){WEBKIT_IPHONE.tag}: '
+        'an address-bar resize keeps the step and the pinned chart'
+    )
+    try:
+        states = run_address_bar_resize(site.story.path, WEBKIT_IPHONE)
+    except Exception as e:  # noqa: BLE001 - report as a failed check
+        audit.check(label, False, str(e)[:2000])
+        return
+    audit.check(
+        label,
+        holds_step_and_pin(states),
+        '; '.join(
+            f'height {s["vh"]}: step {s["step"]}, pin top {s["pin"]["top"]:.0f}' for s in states
+        ),
+    )
+
+
 def deterministic(audit, site):
     """determinism (apart from the generation timestamp)"""
     pages = site.pages()

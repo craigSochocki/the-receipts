@@ -11,6 +11,7 @@ from receipts.site.checks.data import coverage_stamp, data_round_trip, oppositio
 from receipts.site.checks.figures import no_typed_figures
 from receipts.site.checks.page import Site
 from receipts.site.checks.runtime import (
+    address_bar_resize,
     deterministic,
     javascript_parses,
     mobile_story_layout,
@@ -44,6 +45,7 @@ SECTIONS = [
 WEBKIT_SECTIONS = [
     mobile_story_layout_webkit,
     story_scrub_webkit,
+    address_bar_resize,
 ]
 
 

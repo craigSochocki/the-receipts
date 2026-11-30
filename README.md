@@ -219,7 +219,9 @@ from the generation timestamp. Any failure exits non-zero.
 
 With `--webkit` it also runs the phone story checks a second time in
 Playwright's WebKit with the iPhone 15 device profile (viewport, touch,
-pixel ratio, Safari user agent). CI passes the flag; the rebuild's own
+pixel ratio, Safari user agent), plus an address-bar check: mid-beat, the
+viewport grows and shrinks as the iOS toolbar would, and the reader must
+stay on the same step with the chart pinned. CI passes the flag; the rebuild's own
 verify does not, so a machine without WebKit still rebuilds. That WebKit
 is Safari's engine, not iOS Safari itself, so a pass on a real iPhone
 stays the final check.
