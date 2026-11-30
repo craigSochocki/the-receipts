@@ -267,6 +267,15 @@ def seat_label(person):
     return person['state'] + (f'-{district}' if district not in ('', None) else '')
 
 
+def ranked_seat_label(person):
+    """A ranked row's seat label: each ranked list is already headed by
+    its chamber, so a Senate row shows the state alone — the chamber
+    word only overflows the row. A House row keeps its district."""
+    if (person['chamber_120'] or person['chamber_119']) == 'Senate':
+        return person['state']
+    return seat_label(person)
+
+
 def district_key(person):
     """The Census district key: at-large seats are 00, DC's is 98."""
     n = int(person['district_120'] or person['district_119'] or 0)
@@ -284,7 +293,7 @@ def ranked_list(people, count):
                 'key': p['person_key'],
                 'name': p['full_name'],
                 'party': party_letter(p),
-                'seat': seat_label(p),
+                'seat': ranked_seat_label(p),
                 'dirty': dirty,
                 'rounded': round_money(dirty),
                 'flagged': is_flagged(p),
