@@ -292,6 +292,18 @@ test('scrubShown shows the first floor(p * count) items, exactly', () => {
   assert.equal(page.eval('scrubShown(0.5, 0)'), 0);
 });
 
+test('cardRestTop rests a card under the chart, or as low as stays whole on screen', () => {
+  const page = loadPage();
+  // Room under the chart: the card sits just below it.
+  assert.equal(page.eval('cardRestTop(100, 400, 800, 200)'), 408);
+  // No room: raised just enough to end above the screen's foot.
+  assert.equal(page.eval('cardRestTop(100, 700, 800, 200)'), 588);
+  // Never above the top bar.
+  assert.equal(page.eval('cardRestTop(100, 700, 800, 688)'), 100);
+  // Taller than the screen below the top bar: no resting place.
+  assert.equal(page.eval('cardRestTop(100, 700, 800, 689)'), null);
+});
+
 test('segmentProgress completes a segment reveal by its step\'s halfway point', () => {
   const page = loadPage();
   // Nothing before the step, half-shown a quarter of the way in,
