@@ -100,7 +100,10 @@ def test_waffle_panels_are_seats():
         name not in {m['name'] for m in house['members']} for name in house['delegates']
     )
     assert senate['delegates'] == []
-    # Party blocks are contiguous and flagged members head each block.
+    # Craig's seat order (Nov 29): clean D, flagged D, flagged R,
+    # clean R — clean seats on the outer edges, the flagged groups
+    # meeting in the middle — then every other seat.
+    rank = {('D', False): 0, ('D', True): 1, ('R', True): 2, ('R', False): 3}
     for panel in (house, senate):
         parties = [m['party'] for m in panel['members']]
         seen = []
@@ -108,10 +111,8 @@ def test_waffle_panels_are_seats():
             if party not in seen:
                 seen.append(party)
         assert seen == sorted(seen, key={'D': 0, 'R': 1, 'I': 2, 'O': 3}.get)
-        for party in seen:
-            block = [m for m in panel['members'] if m['party'] == party]
-            flags = [m['flagged'] for m in block]
-            assert flags == sorted(flags, reverse=True)
+        ranks = [rank.get((m['party'], m['flagged']), 4) for m in panel['members']]
+        assert ranks == sorted(ranks)
     # The waffle counts its plotted seats, not incoming members only:
     # the uncalled seats' people are plotted too.
     assert house['counts']['flagged'] == sum(1 for m in house['members'] if m['flagged'])
