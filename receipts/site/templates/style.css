@@ -147,13 +147,17 @@ h3{font-family:"Newsreader", Georgia, serif; font-size:22px; font-weight:600; ma
    arriving near the bottom and leaving a white stretch. The switch
    is instant — no opacity transition on the card — so exactly one
    card is ever visible, even mid-transition; without JS (or without
-   scrolly) every card stays visible. */
+   scrolly) every card stays visible. The tall min-height is takeover
+   scaffolding — the scroll room a step needs while the graphic is
+   pinned — so it applies only under html.js.scrolly; in the stacked
+   composition (narrow screens, reduced motion, no JS) a step is
+   exactly as tall as its card. */
 .scrolly-step{
-  min-height:var(--step-min, 520px);
   display:flex; flex-direction:column; justify-content:flex-start; align-items:flex-start;
-  padding-top:8px;
+  padding-top:8px; margin-bottom:34px;
 }
-.scrolly-step.long{min-height:calc(var(--step-min, 520px) * 1.5)}
+html.js.scrolly .scrolly-step{min-height:var(--step-min, 520px); margin-bottom:0}
+html.js.scrolly .scrolly-step.long{min-height:calc(var(--step-min, 520px) * 1.5)}
 .scrolly-step .card{
   font-size:17.5px; margin:0; max-width:34ch;
   border-top:2px solid var(--ink); padding-top:14px;
@@ -338,8 +342,8 @@ html.js.scrolly [data-state="member_zoom"] .member-view[data-view="member_zoom"]
   .waffle-grid{gap:2px}
   .waffle-grid.house{max-width:340px}
   .waffle-grid.senate{max-width:240px}
-  .scrolly-step{min-height:calc(var(--step-min, 520px) * .8)}
-  .scrolly-step.long{min-height:calc(var(--step-min, 520px) * 1.2)}
+  html.js.scrolly .scrolly-step{min-height:calc(var(--step-min, 520px) * .8)}
+  html.js.scrolly .scrolly-step.long{min-height:calc(var(--step-min, 520px) * 1.2)}
   .hero{padding-top:48px}
   .story-progress{top:0}
   .rank-row{grid-template-columns:minmax(0, 1.2fr) 1fr auto}

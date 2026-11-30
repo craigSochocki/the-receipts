@@ -214,9 +214,14 @@ test('story cards stay visible without JS or scrolly: hiding is scoped under htm
 });
 
 test('step heights are px from innerHeight, never vh', () => {
-  assert.match(rule('.scrolly-step'), /min-height\s*:\s*var\(--step-min/);
+  assert.match(rule('html.js.scrolly .scrolly-step'), /min-height\s*:\s*var\(--step-min/);
   assert.match(JS, /--step-min/);
   assert.match(JS, /innerHeight/);
+});
+
+test('step min-heights are takeover-only: the stacked composition sizes steps to their cards', () => {
+  assert.doesNotMatch(rule('.scrolly-step'), /min-height/);
+  assert.doesNotMatch(CSS, /\n\.scrolly-step\.long\{/);
 });
 
 test('reduced motion is checked in JS and transitions die in CSS', () => {
