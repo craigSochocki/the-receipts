@@ -335,6 +335,18 @@ def run_story_scrub_checks(story_path):
             browser.close()
 
 
+def segments_complete_at_centre(desktop):
+    """Each stacked segment is complete while its own step is centred,
+    and the phase before it is exactly complete by then."""
+    return (
+        desktop['aipacCentre']['aipac'] >= 0.9
+        and desktop['corpCentre']['aipac'] == 1
+        and desktop['corpCentre']['corp'] >= 0.9
+        and desktop['indivCentre']['corp'] == 1
+        and desktop['indivCentre']['rest'] >= 0.9
+    )
+
+
 def story_scrub(audit, site):
     """story scrub (the waffle and bars follow the scroll, both layouts)"""
     try:
@@ -362,11 +374,7 @@ def story_scrub(audit, site):
     )
     audit.check(
         'story scrub: each stacked segment completes while its step is centred',
-        desktop['aipacCentre']['aipac'] >= 0.9
-        and desktop['corpCentre']['aipac'] == 1
-        and desktop['corpCentre']['corp'] >= 0.9
-        and desktop['indivCentre']['corp'] == 1
-        and desktop['indivCentre']['rest'] >= 0.9,
+        segments_complete_at_centre(desktop),
         f'aipac {desktop["aipacCentre"]["aipac"]} at its centre, '
         f'corp {desktop["corpCentre"]["corp"]} at its centre, '
         f'rest {desktop["indivCentre"]["rest"]} at its centre',
