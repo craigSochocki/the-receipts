@@ -86,6 +86,52 @@ function storyStepFromScroll(){
   });
   return stepAtScroll(tops, mid);
 }
+
+/* ---- scroll progress: the scrub's pure geometry ----
+
+   Progress is a pure function of scroll position, so scrolling up
+   reverses it exactly and a jump lands on the same values a slow
+   scroll would: stepAtScroll stays the authority at step boundaries,
+   and these functions only say how far between two boundaries the
+   reader is. (Scrollama's onStepProgress is IntersectionObserver
+   callbacks — asynchronous, and it can skip values on a jump — so
+   the scrub derives progress from geometry instead.) */
+
+function clamp01(v){
+  return v < 0 ? 0 : v > 1 ? 1 : v;
+}
+
+/* The fraction of a step that has scrolled past the viewport middle:
+   0 until the step's top reaches the middle, 1 once its bottom does.
+   While a step is the current one (stepAtScroll), its progress runs
+   the full 0 -> 1, and it is exactly 1 when the next step takes over. */
+function stepProgress(top, height, mid){
+  if(!(height > 0)) return top <= mid ? 1 : 0;
+  return clamp01((mid - top) / height);
+}
+
+/* How many of `count` ordered items a progress fraction shows: the
+   first floor(p * count), so 0 shows none and 1 shows all. */
+function scrubShown(progress, count){
+  if(!(count > 0)) return 0;
+  return Math.floor(clamp01(progress) * count);
+}
+
+/* The fraction of a section's full transit through the viewport:
+   0 when its top reaches the viewport bottom, 1 when its bottom
+   leaves the viewport top. The stacked (mobile) layout has no step
+   takeover, so its scrub reads progress off the beat's section. */
+function sectionProgress(top, height, viewportH){
+  if(!(height + viewportH > 0)) return top <= 0 ? 1 : 0;
+  return clamp01((viewportH - top) / (height + viewportH));
+}
+
+/* One step's slice of its beat section's transit, in story order:
+   step i of n owns the i-th equal slice of the section's progress. */
+function sliceProgress(sectionP, index, count){
+  if(!(count > 0)) return 0;
+  return clamp01(sectionP * count - index);
+}
 /* Scrollama (and the IO fallback below) fire per step crossing; an
    instant jump — Home, End, a scrollbar drag — can cross several steps
    at once and leave the chart on a stale step. After scrolling settles,
