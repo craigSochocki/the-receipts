@@ -229,6 +229,142 @@ def mobile_story_layout(audit, site):
     )
 
 
+# The scrub: the waffle's party fill and flag overlay and the stacked
+# bars' reveals follow the scroll position — partial mid-step, exact
+# at the ends, exactly reversed on the way back — under the desktop
+# takeover (progress from the step boxes) and in the stacked phone
+# layout (progress from each beat section's transit) alike.
+SCRUB_PROBE_JS = r"""
+() => {
+  const house = document.querySelector('.waffle-grid.house');
+  const bar = document.querySelectorAll('.stacked')[0];
+  const segT = cls => {
+    const s = bar.querySelector('.' + cls);
+    if (!s) return null;
+    const m = (s.style.transform || '').match(/scaleX\(([\d.]+)\)/);
+    return m ? parseFloat(m[1]) : null;
+  };
+  return {
+    pfill: house.querySelectorAll('i.p-fill').length,
+    party: house.querySelectorAll('i:not(.open)').length,
+    fon: house.querySelectorAll('i.f-on').length,
+    flagged: house.querySelectorAll('i.flagged').length,
+    aipac: segT('seg-aipac'),
+    corp: segT('seg-corp'),
+  };
+}
+"""
+
+STORY_SCRUB_DESKTOP_JS = r"""
+async () => {
+  document.documentElement.style.scrollBehavior = 'auto';
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const probe = PROBE;
+  const scrollStep = (id, frac) => {
+    const el = document.querySelector('.scrolly-step[data-step="' + id + '"]');
+    const r = el.getBoundingClientRect();
+    window.scrollTo(0, r.top + window.scrollY + r.height * frac - window.innerHeight * 0.5);
+  };
+  const out = {top: probe()};
+  scrollStep('waffle_party', 0.5);
+  await sleep(350);
+  out.partyHalf = probe();
+  scrollStep('waffle_flag', 1.0);
+  window.scrollBy(0, 6);
+  await sleep(350);
+  out.flagFull = probe();
+  scrollStep('stacked_corp', 0.5);
+  await sleep(350);
+  out.corpHalf = probe();
+  window.scrollTo(0, 0);
+  await sleep(350);
+  out.backTop = probe();
+  return out;
+}
+""".replace('PROBE', SCRUB_PROBE_JS)
+
+STORY_SCRUB_MOBILE_JS = r"""
+async () => {
+  document.documentElement.style.scrollBehavior = 'auto';
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const probe = PROBE;
+  const out = {top: probe()};
+  const s = document.getElementById('beat-waffle');
+  const r = s.getBoundingClientRect();
+  window.scrollTo(0, r.bottom + window.scrollY + 4);
+  await sleep(400);
+  out.end = probe();
+  return out;
+}
+""".replace('PROBE', SCRUB_PROBE_JS)
+
+
+def run_story_scrub_checks(story_path):
+    """Scroll the Story page on desktop and phone widths; what the scrub showed."""
+    from playwright.sync_api import sync_playwright
+
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        try:
+            tab = browser.new_page(viewport={'width': 1280, 'height': 900})
+            errors = []
+            tab.on('pageerror', lambda error: errors.append(str(error)))
+            tab.goto(story_path.resolve().as_uri())
+            tab.wait_for_timeout(700)
+            desktop = tab.evaluate(STORY_SCRUB_DESKTOP_JS)
+            tab.close()
+            tab = browser.new_page(viewport={'width': 390, 'height': 844})
+            tab.on('pageerror', lambda error: errors.append(str(error)))
+            tab.goto(story_path.resolve().as_uri())
+            tab.wait_for_timeout(700)
+            mobile = tab.evaluate(STORY_SCRUB_MOBILE_JS)
+            if errors:
+                raise RuntimeError(f'page errors: {errors}')
+            return desktop, mobile
+        finally:
+            browser.close()
+
+
+def story_scrub(audit, site):
+    """story scrub (the waffle and bars follow the scroll, both layouts)"""
+    try:
+        desktop, mobile = run_story_scrub_checks(site.story.path)
+    except Exception as e:  # noqa: BLE001 - report as a failed check
+        audit.check('story scrub (scroll-driven waffle and bars)', False, str(e)[:2000])
+        return
+    audit.check(
+        'story scrub: the waffle starts empty and fills with the party step',
+        desktop['top']['pfill'] == 0
+        and 0 < desktop['partyHalf']['pfill'] < desktop['partyHalf']['party'],
+        f'top {desktop["top"]["pfill"]}, half {desktop["partyHalf"]["pfill"]}'
+        f' of {desktop["partyHalf"]["party"]}',
+    )
+    audit.check(
+        'story scrub: the flag overlay completes exactly at the flag step',
+        desktop['flagFull']['pfill'] == desktop['flagFull']['party']
+        and desktop['flagFull']['fon'] == desktop['flagFull']['flagged'],
+        f'{desktop["flagFull"]["fon"]} of {desktop["flagFull"]["flagged"]} flagged',
+    )
+    audit.check(
+        'story scrub: the stacked segments reveal in phase order',
+        desktop['corpHalf']['aipac'] == 1 and 0 < desktop['corpHalf']['corp'] < 1,
+        f'aipac {desktop["corpHalf"]["aipac"]}, corp {desktop["corpHalf"]["corp"]}',
+    )
+    audit.check(
+        'story scrub: scrolling back to the top reverses it exactly',
+        desktop['backTop']['pfill'] == 0 and desktop['backTop']['fon'] == 0,
+        f'pfill {desktop["backTop"]["pfill"]}, fon {desktop["backTop"]["fon"]}',
+    )
+    audit.check(
+        'story scrub: the phone layout scrubs the waffle too',
+        mobile['top']['pfill'] == 0
+        and mobile['end']['pfill'] == mobile['end']['party']
+        and mobile['end']['fon'] == mobile['end']['flagged'],
+        f'top {mobile["top"]["pfill"]}, end {mobile["end"]["fon"]}'
+        f' of {mobile["end"]["flagged"]} flagged',
+    )
+
+
 def deterministic(audit, site):
     """determinism (apart from the generation timestamp)"""
     pages = site.pages()

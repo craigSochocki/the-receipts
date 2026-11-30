@@ -16,6 +16,7 @@ from receipts.site.checks.runtime import (
     mobile_story_layout,
     runtime_smoke_test,
     served_page,
+    story_scrub,
 )
 from receipts.site.checks.static import static_story_and_table
 from receipts.validate.audit import Audit
@@ -32,6 +33,7 @@ SECTIONS = [
     served_page,
     runtime_smoke_test,
     mobile_story_layout,
+    story_scrub,
     deterministic,
 ]
 
