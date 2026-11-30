@@ -383,7 +383,7 @@ function setStoryStep(step){
       if(sub) sub.textContent = WAFFLE_TITLES[states.waffle][1];
     }
   }
-  if(states.stacked !== undefined){
+  if(states.stacked !== undefined && !storyScrub){
     document.querySelectorAll('.stacked').forEach(el=>{
       el.setAttribute('data-state', String(states.stacked));
     });
@@ -401,8 +401,9 @@ function setStoryStep(step){
 /* ---- the scrub driver ----
 
    While the reader scrolls, the waffle's party fill and flagged
-   overlay sweep with the scroll instead of flipping at the step:
-   progress comes from the pure geometry above, applied from a
+   overlay and the stacked bars' segment reveals sweep with the
+   scroll instead of flipping at the step: progress comes from the
+   pure geometry above, applied from a
    requestAnimationFrame-throttled passive scroll listener. The
    driver owns the waffle's data-state while it runs — the base
    state is the last completed phase and per-dot classes carry the
@@ -424,6 +425,31 @@ function collectWafflePanels(){
     });
   });
   return panels;
+}
+
+/* The stacked bars' segments, grouped by the step that reveals them
+   — the same phases the data-state rules use: AIPAC first (both
+   spellings: the sources bars and the member split), then corporate
+   PACs, then the rest. */
+const SEG_PHASES = [
+  ['aipac', ['seg-aipac', 'seg-aipac_direct'], 'stacked_aipac'],
+  ['corp', ['seg-corp'], 'stacked_corp'],
+  ['rest', ['seg-individual', 'seg-udp_benefit'], 'stacked_individual'],
+];
+
+function collectStackedBars(){
+  const bars = [];
+  document.querySelectorAll('.stacked').forEach(bar=>{
+    bar.classList.add('scrubbing');
+    const phases = {aipac: [], corp: [], rest: []};
+    bar.querySelectorAll('.seg').forEach(seg=>{
+      for(const [phase, classes] of SEG_PHASES){
+        if(classes.some(c=>seg.classList.contains(c))){ phases[phase].push(seg); break; }
+      }
+    });
+    bars.push({phases, last: {aipac: -1, corp: -1, rest: -1}});
+  });
+  return bars;
 }
 
 /* Toggle a class on the dots between the old and new shown counts. */
@@ -463,6 +489,22 @@ function applyStoryProgress(){
       }
     });
   }
+  const segP = {
+    aipac: storyProgressOf('stacked_aipac'),
+    corp: storyProgressOf('stacked_corp'),
+    rest: storyProgressOf('stacked_individual'),
+  };
+  storyScrub.bars.forEach(bar=>{
+    SEG_PHASES.forEach(([phase])=>{
+      const v = segP[phase];
+      if(Math.abs(v - bar.last[phase]) < 0.002) return;
+      bar.last[phase] = v;
+      bar.phases[phase].forEach(seg=>{
+        seg.style.transform = 'scaleX(' + v + ')';
+        seg.style.opacity = String(v);
+      });
+    });
+  });
 }
 
 let storyProgressQueued = false;
@@ -486,7 +528,7 @@ function initStoryScrub(){
   const waffleGraphic = document.getElementById('waffle-graphic');
   const waffles = waffleGraphic ? waffleGraphic.querySelector('.waffles') : null;
   if(waffles) waffles.classList.add('scrubbing');
-  storyScrub = {steps, waffles, panels: collectWafflePanels()};
+  storyScrub = {steps, waffles, panels: collectWafflePanels(), bars: collectStackedBars()};
   if(typeof window !== 'undefined' && typeof window.addEventListener === 'function'){
     window.addEventListener('scroll', queueStoryProgress, {passive: true});
     window.addEventListener('resize', queueStoryProgress);

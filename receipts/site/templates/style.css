@@ -297,6 +297,10 @@ html.js.scrolly .stacked[data-state="2"] .seg-aipac,
 html.js.scrolly .stacked[data-state="2"] .seg-aipac_direct,
 html.js.scrolly .stacked[data-state="2"] .seg-corp{transform:scaleX(1); opacity:1}
 html.js.scrolly .stacked[data-state="3"] .seg{transform:scaleX(1); opacity:1}
+/* While the scrub driver runs, the scroll itself is the segment
+   animation — a CSS transition on top would make each frame's value
+   lag behind the scroll and rubber-band. */
+.stacked.scrubbing .seg{transition:none}
 .stack-legend{list-style:none; margin:12px 0 0; padding:0; font-size:13.5px; color:var(--ink-soft)}
 .stack-legend li{margin-bottom:5px}
 .stack-legend b{color:var(--ink)}

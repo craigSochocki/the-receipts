@@ -262,3 +262,11 @@ test('waffle scrub: per-dot sweep rules outrank the data-state rules', () => {
   assert.match(JS, /initStoryScrub/);
   assert.match(JS, /applyStoryProgress/);
 });
+
+test('stacked scrub: segments follow the scroll, with no CSS transition on top', () => {
+  assert.match(rule('.stacked.scrubbing .seg'), /transition\s*:\s*none/);
+  // The segment phases are the data-state phases: AIPAC (both
+  // spellings), then corporate PACs, then the rest.
+  assert.match(JS, /seg-aipac_direct/);
+  assert.match(JS, /seg-udp_benefit/);
+});
