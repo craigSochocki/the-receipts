@@ -358,6 +358,44 @@ const WAFFLE_TITLES = [
    'Nothing moves. Unflagged members keep their usual blue or red; the flagged members — the seats in the middle — turn black, each keeping a small dot of its own party’s colour in the centre, so the seat reads as flagged and its party still shows.'],
 ];
 
+/* Beat 4's views fade through each other instead of popping: the
+   current view fades out, the state flips, the new view fades in.
+   (The views are 220 / 254 / 437px tall, so a stacked crossfade
+   would pin the tallest view's height — and its dead space — into
+   the sticky graphic for the other two states.) A generation
+   counter keeps a fast scroll honest: only the last state's swap
+   runs. Without fades (the first frames) the state flips directly,
+   as before. */
+let memberFadeGen = 0;
+function setMemberState(graphic, state){
+  const current = graphic.getAttribute('data-state');
+  if(current === state){
+    memberFadeGen++;
+    graphic.querySelectorAll('.member-view.fading').forEach(v=>v.classList.remove('fading'));
+    return;
+  }
+  const root = document.documentElement;
+  const fades = root && root.classList && root.classList.contains('fades-on');
+  const oldView = current ? graphic.querySelector('.member-view[data-view="' + current + '"]') : null;
+  if(!fades || !oldView || typeof setTimeout !== 'function'){
+    graphic.setAttribute('data-state', state);
+    return;
+  }
+  const gen = ++memberFadeGen;
+  oldView.classList.add('fading');
+  setTimeout(()=>{
+    if(gen !== memberFadeGen) return;
+    graphic.setAttribute('data-state', state);
+    oldView.classList.remove('fading');
+    const newView = graphic.querySelector('.member-view[data-view="' + state + '"]');
+    if(newView){
+      newView.classList.add('fading');
+      void newView.offsetHeight;
+      newView.classList.remove('fading');
+    }
+  }, 200);
+}
+
 /* Set the picture for one step. Idempotent: the same step always
    produces the same picture, from above or below. */
 function setStoryStep(step){
@@ -389,7 +427,7 @@ function setStoryStep(step){
     });
   }
   const memberGraphic = document.querySelector('#beat-member .beat-graphic');
-  if(memberGraphic && states.member) memberGraphic.setAttribute('data-state', states.member);
+  if(memberGraphic && states.member) setMemberState(memberGraphic, states.member);
   const label = document.getElementById('progress-label');
   if(label){
     const beat = STEP_BEATS[step];

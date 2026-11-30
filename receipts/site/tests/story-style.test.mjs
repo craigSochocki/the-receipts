@@ -293,3 +293,13 @@ test('beat graphics crossfade under the takeover, transitions gated on fades-on'
   assert.match(JS, /fades-on/);
   assert.match(JS, /enableStoryFades/);
 });
+
+test('member views fade through each other instead of display-popping', () => {
+  assert.match(rule('html.js.scrolly .member-view.fading'), /opacity\s*:\s*0/);
+  assert.match(
+    rule('html.js.scrolly.fades-on .member-view'),
+    /transition\s*:\s*opacity \.18s/,
+  );
+  assert.match(JS, /setMemberState/);
+  assert.match(JS, /memberFadeGen/);
+});

@@ -333,6 +333,10 @@ html.js.scrolly .member-view{display:none}
 html.js.scrolly [data-state="member"] .member-view[data-view="member"],
 html.js.scrolly [data-state="member_trend"] .member-view[data-view="member_trend"],
 html.js.scrolly [data-state="member_zoom"] .member-view[data-view="member_zoom"]{display:block}
+/* The swap above is eased by story.js (the .fading class) once
+   fades are on: fade out, flip, fade in — never a hard pop. */
+html.js.scrolly.fades-on .member-view{transition:opacity .18s cubic-bezier(.4,0,.2,1)}
+html.js.scrolly .member-view.fading{opacity:0}
 
 /* ---------- district map ---------- */
 .district-map{width:100%; height:auto; display:block}
