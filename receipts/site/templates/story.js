@@ -682,9 +682,21 @@ function initMobileScrolly(){
   initStoryScrollCheck();
   initStoryScrub(true);
   enableStoryFades();
-  initStepDriver(measureMobilePins);
+  afterFontsLoad(()=>{
+    measureMobilePins();
+    initStepDriver(measureMobilePins);
+  });
+}
+
+/* Scrollama re-creates a step's ResizeObserver inside that observer's
+   own callback whenever the step's height changes, which WebKit reports
+   as a ResizeObserver loop error. The web fonts swapping in reflow the
+   step cards, so the step driver starts only once they have loaded. */
+function afterFontsLoad(run){
   if(typeof document !== 'undefined' && document.fonts && document.fonts.ready){
-    document.fonts.ready.then(()=>measureMobilePins());
+    document.fonts.ready.then(run);
+  }else{
+    run();
   }
 }
 
@@ -865,7 +877,7 @@ function initStory(){
   initStoryScrollCheck();
   initStoryScrub(false);
   enableStoryFades();
-  initStepDriver();
+  afterFontsLoad(()=>initStepDriver());
 }
 
 if(typeof document !== 'undefined' && document.readyState === 'loading'){
