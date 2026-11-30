@@ -146,8 +146,10 @@ def story_texts(dataset):
             'Now who the rules flag — any AIPAC direct dollar or UDP benefit dollar '
             f'since their last election. House: <b>{house["counts"]["flagged"]} of '
             f'{house["seats"]}</b> seats. Senate: <b>{senate["counts"]["flagged"]} of '
-            f"{senate['seats']}</b>. Flagged members sit at the head of their party's "
-            "block, in the lighter tint of their own party's colour. Under the Balanced "
+            f'{senate["seats"]}</b>. The flagged seats sit in the middle, between '
+            'the clean Democrats on the left and the clean Republicans on the '
+            "right; each turns black, with a small dot of its party's colour "
+            'in the centre. Under the Balanced '
             f'tolerance ({esc_html(short)}), '
             f'<b>{data["counts"]["balanced_dirty"]}</b> of the incoming '
             f'{data["meta"]["incoming_total"]} count as dirty. '

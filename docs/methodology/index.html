@@ -628,8 +628,7 @@ html.js.scrolly [data-state="member_zoom"] .member-view[data-view="member_zoom"]
 }
 
 .method-dot-dem-flagged {
-  background: var(--dem-flagged, #a7bedd);
-  box-shadow: 0 0 0 1px var(--dem-full, #3d5a80);
+  background: radial-gradient(circle, var(--dem-full, #3d5a80) 0 30%, var(--flagged-seat, #171410) 32% 100%);
 }
 
 .method-dot-rep {
@@ -637,8 +636,7 @@ html.js.scrolly [data-state="member_zoom"] .member-view[data-view="member_zoom"]
 }
 
 .method-dot-rep-flagged {
-  background: var(--rep-flagged, #e2aca6);
-  box-shadow: 0 0 0 1px var(--rep-full, #a63d40);
+  background: radial-gradient(circle, var(--rep-full, #a63d40) 0 30%, var(--flagged-seat, #171410) 32% 100%);
 }
 
 .method-dot-judged {
@@ -696,7 +694,7 @@ html.js.scrolly [data-state="member_zoom"] .member-view[data-view="member_zoom"]
 <p class="method-kicker">Methodology — the nerd box</p>
 <h1>How we flagged members</h1>
 <p class="method-lede">Every verdict on this site comes from a written rule applied to FEC filings — nothing is judged by eye. This page states the rules in plain English first and in formal form second, names the sources, shows the cleaning steps, and lists what the data cannot show. The full, authoritative version is <a href="https://github.com/craigSochocki/the-receipts/blob/master/methodology.md">methodology.md</a> in the repository; if this page and that document ever disagree, methodology.md wins.</p>
-<p class="method-stamp">Data as of — committee money through Oct 14, 2026; individual / self-funding / topline through Oct 14, 2026; independent expenditures through Nov 03, 2026. 2026 is partial. Generated 2026-11-30 00:53 UTC. · Next FEC update Dec 03, 2026</p>
+<p class="method-stamp">Data as of — committee money through Oct 14, 2026; individual / self-funding / topline through Oct 14, 2026; independent expenditures through Nov 03, 2026. 2026 is partial. Generated 2026-11-30 00:54 UTC. · Next FEC update Dec 03, 2026</p>
 <nav class="method-toc" aria-label="On this page">
 <a href="#flag-rules">The flag rules</a>
 <a href="#sources">Sources &amp; cleaning</a>
@@ -801,15 +799,15 @@ html.js.scrolly [data-state="member_zoom"] .member-view[data-view="member_zoom"]
 <p>The Story’s first beat and the Explore overview each show the same two charts — one per chamber, never one combined field. Each chart is a waffle: one dot per voting seat, House first, then Senate. The counts are computed from the dataset at render time, never typed.</p>
 <ul>
 <li><strong>The party split is drawn first.</strong> Inside each chamber, Democrats sit in one contiguous block and Republicans in one contiguous block — never interleaved, never dispersed across all members.</li>
-<li><strong>Flagged is overlaid on top of that split, never instead of it.</strong> Flagged members sit at the head of their own party’s block. Unflagged members keep their usual party colour at full strength — blue for Democrats, red for Republicans. Flagged members switch to the lighter tint of their own party’s colour — lighter blue for a flagged Democrat, lighter red for a flagged Republican — and are ringed in the full party colour. No third “flagged” colour appears anywhere; there is no amber.</li>
-<li><strong>The verdict is never carried by colour alone.</strong> Position at the head of the party block, the flag mark and the word “Flagged” back the tint up, so the chart still reads in greyscale and to a reader who cannot see the tint.</li>
+<li><strong>Flagged is overlaid on top of that split, never instead of it.</strong> In the Story waffle the flagged seats sit in the middle: clean Democrats far left, flagged Democrats and flagged Republicans meeting in the centre, clean Republicans far right. Unflagged members keep their usual party colour at full strength — blue for Democrats, red for Republicans. In the Story waffle a flagged seat turns black, with a small dot of its own party’s colour in the centre — blue for a Democrat, red for a Republican — so the seat reads as flagged and its party still shows. In Explore’s overview waffle a flagged member instead switches to the lighter tint of their own party’s colour, ringed in the full party colour. No third “flagged” colour appears anywhere; there is no amber.</li>
+<li><strong>The verdict is never carried by colour alone.</strong> Position in the middle group, the flag mark and the word “Flagged” back the colour up, so the chart still reads in greyscale and to a reader who cannot see the tint.</li>
 <li><strong>Not judged is not clean.</strong> Unopposed and unverified seats are grey hollow rings — zero dirty money there is not a clean verdict. Uncalled seats are dashed grey rings. Non-voting delegates are not plotted — they have no vote — and are listed under the chart, so the chart’s House clean counts can differ from the verified-clean counts in §1, which include delegates.</li>
 </ul>
 <p class="method-swatches" aria-label="Chart legend">
 <span><i class="method-dot method-dot-dem"></i> Democrat, not flagged</span>
-<span><i class="method-dot method-dot-dem-flagged"></i> Democrat, flagged — lighter blue</span>
+<span><i class="method-dot method-dot-dem-flagged"></i> Democrat, flagged — black seat, blue centre dot (Story)</span>
 <span><i class="method-dot method-dot-rep"></i> Republican, not flagged</span>
-<span><i class="method-dot method-dot-rep-flagged"></i> Republican, flagged — lighter red</span>
+<span><i class="method-dot method-dot-rep-flagged"></i> Republican, flagged — black seat, red centre dot (Story)</span>
 <span><i class="method-dot method-dot-judged"></i> Not judged (unopposed / unverified)</span>
 <span><i class="method-dot method-dot-uncalled"></i> Uncalled</span>
 </p>
@@ -840,7 +838,7 @@ html.js.scrolly [data-state="member_zoom"] .member-view[data-view="member_zoom"]
 
 <section id="updates" class="method-section">
 <h2>6. Updates &amp; corrections</h2>
-<p>Data as of — committee money through Oct 14, 2026; individual / self-funding / topline through Oct 14, 2026; independent expenditures through Nov 03, 2026. 2026 is partial. Generated 2026-11-30 00:53 UTC.</p>
+<p>Data as of — committee money through Oct 14, 2026; individual / self-funding / topline through Oct 14, 2026; independent expenditures through Nov 03, 2026. 2026 is partial. Generated 2026-11-30 00:54 UTC.</p>
 <p><strong>Re-pull plan.</strong> After each FEC filing deadline that closes the cycle — the post-general report, then the year-end report — a new pinned snapshot is published and the dataset is rebaselined: every figure that moved is reviewed, old next to new, before it reaches the site. The freshness layer covers the gap between the bulk coverage end and each re-pull; after each re-pull it starts fresh — freshness figures are never carried forward into the dataset.</p>
 <p><strong>Corrections.</strong> When a figure is corrected, the correction note goes on every page that showed the wrong figure — the Story, Explore and this page — not only on the page where the error was found. A rule change lands in methodology.md in the same change as the data, and the counts on this page are recomputed from the dataset at build time, so a corrected dataset corrects every surface at once.</p>
 <p><strong>How to check our work.</strong> The dataset (<code>congress-money-tracker.csv</code> / <code>.json</code>), the per-cycle records and the full method are public in <a href="https://github.com/craigSochocki/the-receipts">the repository</a>. Every figure on this site traces to an FEC filing; if a number looks wrong, the filing — not this page — is the place to check it.</p>
@@ -856,8 +854,8 @@ html.js.scrolly [data-state="member_zoom"] .member-view[data-view="member_zoom"]
 <footer>
 <div class="wrap">
 <p class="foot-fresh">Data through Nov 03, 2026 — 2026 is partial. Full coverage dates in the methodology.</p>
-<details class="foot-coverage"><summary>Coverage end dates — 2026 is partial</summary><p>Data as of — committee money through Oct 14, 2026; individual / self-funding / topline through Oct 14, 2026; independent expenditures through Nov 03, 2026. 2026 is partial. Generated 2026-11-30 00:53 UTC.</p></details>
-<p>Data as of 2026-11-22. Source: FEC bulk filings (weball, pas2, committee master, independent-expenditure files) — see <a href="./">Methodology</a>. Dataset md5: <code>5ab50a18f7b4030246ae3a44314c0dee</code>. Generated 2026-11-30 00:53 UTC.</p>
+<details class="foot-coverage"><summary>Coverage end dates — 2026 is partial</summary><p>Data as of — committee money through Oct 14, 2026; individual / self-funding / topline through Oct 14, 2026; independent expenditures through Nov 03, 2026. 2026 is partial. Generated 2026-11-30 00:54 UTC.</p></details>
+<p>Data as of 2026-11-22. Source: FEC bulk filings (weball, pas2, committee master, independent-expenditure files) — see <a href="./">Methodology</a>. Dataset md5: <code>5ab50a18f7b4030246ae3a44314c0dee</code>. Generated 2026-11-30 00:54 UTC.</p>
 <p>Next cycle: 2028. The Receipts is a voter guide for 2028 — every figure traces to an FEC filing, and the method for every column is written down in the methodology.</p>
 </div>
 </footer>

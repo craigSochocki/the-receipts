@@ -846,15 +846,18 @@ full-width — never one combined field, never one combined total.
 - **The party split is drawn first.** Inside each chamber, Democrats sit in one contiguous
   block and Republicans in one contiguous block — never interleaved, never dispersed across
   all members. Independents and other labels sit together after them.
-- **Flagged is overlaid on top of that split, never instead of it.** Flagged members sit at
-  the head of their own party's block; no dot moves when the overlay lands. Unflagged
-  members keep their usual party colour at full strength: Democrat blue, Republican red,
-  Independent/other gray. A flagged member switches to the lighter tint of their own
-  party's colour — lighter blue for a flagged Democrat, lighter red for a flagged
-  Republican — and is ringed in the full party colour, so the lighter dot still reads as
-  flagged, not faded. No third "flagged" colour appears anywhere; there is no amber.
-- **The verdict is never carried by colour alone.** Position at the head of the party block,
-  the flag mark and the word back the tint up, so the chart still reads in greyscale.
+- **Flagged is overlaid on top of that split, never instead of it.** On the Story waffle the
+  seats' fixed order puts clean Democrats far left, then flagged Democrats, flagged
+  Republicans, and clean Republicans far right — the flagged groups meet in the middle —
+  and no dot moves when the overlay lands. Unflagged members keep their usual party
+  colour at full strength: Democrat blue, Republican red, Independent/other gray. On the
+  Story waffle a flagged seat turns black, with a small dot of its own party's colour in
+  the centre — blue for a flagged Democrat, red for a flagged Republican — so the seat
+  reads as flagged and its party still shows. In Explore's overview waffle a flagged
+  member instead switches to the lighter tint of their own party's colour, ringed in the
+  full party colour. No third "flagged" colour appears anywhere; there is no amber.
+- **The verdict is never carried by colour alone.** Position in the middle group,
+  the flag mark and the word back the colour up, so the chart still reads in greyscale.
 - **Not judged is not clean.** Unopposed and unverified seats are grey hollow rings — zero
   dirty money there is not a clean verdict. Uncalled seats are dashed grey rings.
 - **House voting seats only.** Non-voting delegates are **not plotted** — they have no vote

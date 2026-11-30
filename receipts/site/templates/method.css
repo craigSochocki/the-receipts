@@ -239,8 +239,7 @@
 }
 
 .method-dot-dem-flagged {
-  background: var(--dem-flagged, #a7bedd);
-  box-shadow: 0 0 0 1px var(--dem-full, #3d5a80);
+  background: radial-gradient(circle, var(--dem-full, #3d5a80) 0 30%, var(--flagged-seat, #171410) 32% 100%);
 }
 
 .method-dot-rep {
@@ -248,8 +247,7 @@
 }
 
 .method-dot-rep-flagged {
-  background: var(--rep-flagged, #e2aca6);
-  box-shadow: 0 0 0 1px var(--rep-full, #a63d40);
+  background: radial-gradient(circle, var(--rep-full, #a63d40) 0 30%, var(--flagged-seat, #171410) 32% 100%);
 }
 
 .method-dot-judged {
