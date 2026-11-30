@@ -88,10 +88,11 @@ Definitions (methodology.md wins on every one):
   waffle's flagged counts therefore differ from the incoming-only
   flag count: the waffle counts the plotted seats, counts.flag_120
   counts incoming members.
-- The waffle layout order is fixed at build time: party blocks in
-  D, R, other order, flagged members first inside their own party's
-  block, then name. The browser never re-sorts; the steps only
-  recolour, so no dot ever moves.
+- The waffle layout order is fixed at build time (Craig, Nov 29):
+  clean Democrats far left, then flagged Democrats, flagged
+  Republicans, clean Republicans far right — the flagged groups
+  meet in the middle — then every other seat. The browser never
+  re-sorts; the steps only recolour, so no dot ever moves.
 - Ranked lists and the stacked bars read incoming members only,
   by latest-term dirty money (corporate PAC + AIPAC direct + UDP
   benefit). The stacked total is total accepted — individual +
@@ -166,21 +167,35 @@ def is_flagged(person):
     return latest(person)['aipac_udp_flag'] is True
 
 
-def waffle_members(people):
-    """The plotted members in layout order: party blocks, flagged first.
+def seat_rank(person):
+    """Where a seat sits in the waffle (Craig, Nov 29): clean Democrats
+    far left, then flagged Democrats, flagged Republicans, clean
+    Republicans far right — the flagged groups meet in the middle.
+    Every other seat (independents, other labels, uncalled) follows."""
+    party = party_of(person)
+    if party == 'Democrat':
+        return 1 if is_flagged(person) else 0
+    if party == 'Republican':
+        return 2 if is_flagged(person) else 3
+    return 4
 
-    Dots never move between steps, so the order is fixed here: one
-    contiguous block per party, flagged members at the head of their
-    own party's block, then name for determinism.
+
+def _layout_key(person):
+    rank = seat_rank(person)
+    party = PARTY_ORDER.get(party_of(person), 3) if rank == 4 else 0
+    flagged_first = not is_flagged(person) if rank == 4 else False
+    return (rank, party, flagged_first, person['full_name'].casefold())
+
+
+def waffle_members(people):
+    """The plotted members in layout order: Craig's seat order.
+
+    Dots never move between steps, so the order is fixed here: clean
+    Democrats, flagged Democrats, flagged Republicans, clean
+    Republicans, then every other seat (party order, flagged first),
+    name last for determinism.
     """
-    ordered = sorted(
-        people,
-        key=lambda p: (
-            PARTY_ORDER.get(party_of(p), 3),
-            not is_flagged(p),
-            p['full_name'].casefold(),
-        ),
-    )
+    ordered = sorted(people, key=_layout_key)
     return [
         {
             'key': p['person_key'],

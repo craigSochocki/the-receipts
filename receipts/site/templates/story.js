@@ -460,19 +460,22 @@ function initFindDistrict(){
   if(form) form.addEventListener('submit', e=>e.preventDefault());
 }
 
-/* The waffle order is fixed at build time: party blocks in the order
-   Democrats, Republicans, other; flagged first inside each party
-   block; dots never move. This checks that ordering. */
+/* The waffle order is fixed at build time (Craig, Nov 29): clean
+   Democrats far left, then flagged Democrats, flagged Republicans,
+   clean Republicans far right — the flagged groups meet in the
+   middle — then every other seat; dots never move. This checks
+   that ordering. */
 function isWaffleOrdered(members){
-  const partyRank = {Democrats: 0, Republicans: 1};
-  let lastRank = -1, lastParty = null, lastFlagged = null;
+  const rank = m=>{
+    if(m.party === 'Democrats') return m.flagged ? 1 : 0;
+    if(m.party === 'Republicans') return m.flagged ? 2 : 3;
+    return 4;
+  };
+  let lastRank = -1;
   for(const m of members){
-    const rank = partyRank[m.party] === undefined ? 2 : partyRank[m.party];
-    if(rank < lastRank) return false;
-    if(m.party !== lastParty){ lastParty = m.party; lastFlagged = null; }
-    if(lastFlagged === false && m.flagged) return false;
-    lastFlagged = m.flagged;
-    lastRank = rank;
+    const r = rank(m);
+    if(r < lastRank) return false;
+    lastRank = r;
   }
   return true;
 }

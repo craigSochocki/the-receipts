@@ -8,9 +8,10 @@
 //   appear only in state 2, as black seats with a centre dot in their
 //   own party's colour; no amber (the accent)
 //   is ever a data colour in the waffle.
-// - The waffle order is fixed: party blocks contiguous (Democrats,
-//   then Republicans, then others), flagged first inside each block
-//   (isWaffleOrdered).
+// - The waffle order is fixed: clean Democrats, flagged Democrats,
+//   flagged Republicans, clean Republicans, then the rest — clean
+//   seats on the outer edges, the flagged groups meeting in the
+//   middle (isWaffleOrdered).
 // - Steps are idempotent: every step has a graphic-state entry, the
 //   waffle states run 0 -> 1 -> 2 and the stacked states 1 -> 2 -> 3
 //   in step order, and storyStepText is a pure function of the
@@ -118,25 +119,30 @@ test('waffle: flagged appears only in state 2, black seat with a party-coloured 
   }
 });
 
-test('waffle order: party blocks contiguous, flagged first inside each block', () => {
+test('waffle order: clean seats on the outer edges, flagged groups meeting in the middle', () => {
   const page = loadStory();
   const good = [
-    { party: 'Democrats', flagged: true },
     { party: 'Democrats', flagged: false },
+    { party: 'Democrats', flagged: true },
     { party: 'Republicans', flagged: true },
     { party: 'Republicans', flagged: false },
     { party: 'Independents', flagged: false },
   ];
   assert.equal(page(`isWaffleOrdered(${JSON.stringify(good)})`), true);
-  const flaggedLate = [
-    { party: 'Democrats', flagged: false },
+  const flaggedBeforeClean = [
     { party: 'Democrats', flagged: true },
+    { party: 'Democrats', flagged: false },
   ];
-  assert.equal(page(`isWaffleOrdered(${JSON.stringify(flaggedLate)})`), false);
+  assert.equal(page(`isWaffleOrdered(${JSON.stringify(flaggedBeforeClean)})`), false);
+  const cleanBeforeFlaggedR = [
+    { party: 'Republicans', flagged: false },
+    { party: 'Republicans', flagged: true },
+  ];
+  assert.equal(page(`isWaffleOrdered(${JSON.stringify(cleanBeforeFlaggedR)})`), false);
   const splitBlock = [
     { party: 'Democrats', flagged: false },
     { party: 'Republicans', flagged: false },
-    { party: 'Democrats', flagged: false },
+    { party: 'Democrats', flagged: true },
   ];
   assert.equal(page(`isWaffleOrdered(${JSON.stringify(splitBlock)})`), false);
 });
