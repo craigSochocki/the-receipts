@@ -130,6 +130,105 @@ def runtime_smoke_test(audit, site):
         audit.pin(f'smoke test {key}', f'site.smoke.{key}', value)
 
 
+# The stacked (non-scrolly) composition at a phone width: the takeover
+# stays off, every step appears once, no two visible cards overlap,
+# and no step is taller than its card — the scrolly step heights are
+# takeover scaffolding and must not leak into the stacked layout.
+MOBILE_STORY_JS = r"""
+async () => {
+  document.documentElement.style.scrollBehavior = 'auto';
+  const vh = window.innerHeight;
+  const steps = [];
+  document.querySelectorAll('.scrolly-step').forEach(el => {
+    const card = el.querySelector('.card');
+    steps.push({
+      step: el.getAttribute('data-step'),
+      stepH: el.offsetHeight,
+      cardH: card ? card.offsetHeight : 0,
+    });
+  });
+  let overlaps = 0;
+  const seen = [];
+  const total = document.body.scrollHeight;
+  for (let y = 0; y <= total; y += Math.round(vh * 0.5)) {
+    window.scrollTo(0, y);
+    await new Promise(r => setTimeout(r, 80));
+    const boxes = [];
+    document.querySelectorAll('.scrolly-step .card').forEach(card => {
+      const cs = getComputedStyle(card);
+      if (cs.display === 'none' || parseFloat(cs.opacity) < 0.05) return;
+      const r = card.getBoundingClientRect();
+      if (r.height === 0 || r.bottom < 0 || r.top > vh) return;
+      boxes.push(r);
+    });
+    for (let i = 0; i < boxes.length; i++) {
+      for (let j = i + 1; j < boxes.length; j++) {
+        const a = boxes[i], b = boxes[j];
+        const ox = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+        const oy = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+        if (ox > 4 && oy > 4) overlaps++;
+      }
+    }
+    seen.push(boxes.length);
+  }
+  window.scrollTo(0, 0);
+  return {
+    scrolly: document.documentElement.classList.contains('scrolly'),
+    steps,
+    overlaps,
+    maxVisibleCards: Math.max(...seen),
+  };
+}
+"""
+
+
+def run_mobile_story_check(story_path):
+    """Scroll the Story page at a phone width; the stacked layout it found."""
+    from playwright.sync_api import sync_playwright
+
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        try:
+            tab = browser.new_page(viewport={'width': 390, 'height': 844})
+            errors = []
+            tab.on('pageerror', lambda error: errors.append(str(error)))
+            tab.goto(story_path.resolve().as_uri())
+            tab.wait_for_timeout(600)
+            result = tab.evaluate(MOBILE_STORY_JS)
+            if errors:
+                raise RuntimeError(f'page errors: {errors}')
+            return result
+        finally:
+            browser.close()
+
+
+def mobile_story_layout(audit, site):
+    """mobile story layout (stacked composition, no scrolly scaffolding)"""
+    try:
+        found = run_mobile_story_check(site.story.path)
+    except Exception as e:  # noqa: BLE001 - report as a failed check
+        audit.check('mobile story layout (stacked composition)', False, str(e)[:2000])
+        return
+    audit.check('mobile story: the takeover stays off at phone width', not found['scrolly'])
+    names = [s['step'] for s in found['steps']]
+    audit.check(
+        'mobile story: every step appears exactly once',
+        len(names) == len(set(names)) and len(names) > 0,
+        f'{len(names)} steps, {len(set(names))} unique',
+    )
+    worst = max(found['steps'], key=lambda s: s['stepH'] - s['cardH'])
+    audit.check(
+        'mobile story: no step is taller than its card plus slack',
+        worst['stepH'] <= worst['cardH'] + 64,
+        f'worst: {worst["step"]} step {worst["stepH"]}px vs card {worst["cardH"]}px',
+    )
+    audit.check(
+        'mobile story: no two visible step cards overlap while scrolling',
+        found['overlaps'] == 0,
+        f'{found["overlaps"]} overlapping pairs',
+    )
+
+
 def deterministic(audit, site):
     """determinism (apart from the generation timestamp)"""
     pages = site.pages()

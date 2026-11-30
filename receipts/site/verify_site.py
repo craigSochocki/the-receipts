@@ -13,6 +13,7 @@ from receipts.site.checks.page import Site
 from receipts.site.checks.runtime import (
     deterministic,
     javascript_parses,
+    mobile_story_layout,
     runtime_smoke_test,
     served_page,
 )
@@ -30,6 +31,7 @@ SECTIONS = [
     javascript_parses,
     served_page,
     runtime_smoke_test,
+    mobile_story_layout,
     deterministic,
 ]
 

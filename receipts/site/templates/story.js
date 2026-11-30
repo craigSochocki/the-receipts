@@ -173,8 +173,10 @@ function storyStepText(stepId, data){
     return 'Now who the rules flag — any AIPAC direct dollar or UDP benefit dollar '
       + 'since their last election. House: <b>' + house.counts.flagged + ' of '
       + house.seats + '</b> seats. Senate: <b>' + senate.counts.flagged + ' of '
-      + senate.seats + '</b>. Flagged members sit at the head of their party\'s '
-      + 'block, in the lighter tint of their own party\'s colour. Under the Balanced '
+      + senate.seats + '</b>. The flagged seats sit in the middle, between '
+      + 'the clean Democrats on the left and the clean Republicans on the '
+      + 'right; each turns black, with a small dot of its party\'s colour '
+      + 'in the centre. Under the Balanced '
       + 'tolerance (' + esc(short) + '), '
       + '<b>' + data.counts.balanced_dirty + '</b> of the incoming '
       + meta.incoming_total + ' count as dirty. '
@@ -304,10 +306,10 @@ const STEP_BEATS = {
 const WAFFLE_TITLES = [
   ['Every dot is a seat — House above, Senate below.',
    'Two separate pictures, never one combined field: 435 House seats in the top panel, 100 Senate seats in the bottom panel. Nothing highlighted yet.'],
-  ['Party, grouped — Democrats together, Republicans together.',
-   'The dots re-sort, chamber by chamber: all Democrats form one block, all Republicans form another. This split is the base picture; everything after it is drawn on top.'],
+  ['Party, grouped — Democrats on the left, Republicans on the right.',
+   'Nothing moves: each seat already sits in its fixed place — clean Democrats far left, clean Republicans far right, and the seats the rules flag in the middle. This split is the base picture; everything after it is drawn on top.'],
   ['Now the overlay: who the rules flag, on top of the party split.',
-   'Nothing moves and no new colour arrives. Unflagged members keep their usual blue or red; the flagged members — already grouped at the head of their own party’s block — switch to the lighter tint of their own party’s colour.'],
+   'Nothing moves. Unflagged members keep their usual blue or red; the flagged members — the seats in the middle — turn black, each keeping a small dot of its own party’s colour in the centre, so the seat reads as flagged and its party still shows.'],
 ];
 
 /* Set the picture for one step. Idempotent: the same step always
@@ -460,19 +462,22 @@ function initFindDistrict(){
   if(form) form.addEventListener('submit', e=>e.preventDefault());
 }
 
-/* The waffle order is fixed at build time: party blocks in the order
-   Democrats, Republicans, other; flagged first inside each party
-   block; dots never move. This checks that ordering. */
+/* The waffle order is fixed at build time (Craig, Nov 29): clean
+   Democrats far left, then flagged Democrats, flagged Republicans,
+   clean Republicans far right — the flagged groups meet in the
+   middle — then every other seat; dots never move. This checks
+   that ordering. */
 function isWaffleOrdered(members){
-  const partyRank = {Democrats: 0, Republicans: 1};
-  let lastRank = -1, lastParty = null, lastFlagged = null;
+  const rank = m=>{
+    if(m.party === 'Democrats') return m.flagged ? 1 : 0;
+    if(m.party === 'Republicans') return m.flagged ? 2 : 3;
+    return 4;
+  };
+  let lastRank = -1;
   for(const m of members){
-    const rank = partyRank[m.party] === undefined ? 2 : partyRank[m.party];
-    if(rank < lastRank) return false;
-    if(m.party !== lastParty){ lastParty = m.party; lastFlagged = null; }
-    if(lastFlagged === false && m.flagged) return false;
-    lastFlagged = m.flagged;
-    lastRank = rank;
+    const r = rank(m);
+    if(r < lastRank) return false;
+    lastRank = r;
   }
   return true;
 }

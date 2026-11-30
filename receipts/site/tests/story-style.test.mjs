@@ -5,12 +5,13 @@
 //   (waffle_all < waffle_party < waffle_flag), and the step list is
 //   exactly the six beats plus the rest beat.
 // - The waffle: House and Senate are separate grids; flagged members
-//   appear only in state 2, in the lighter tint of their own party's
-//   colour, ringed in the full party colour; no amber (the accent)
+//   appear only in state 2, as black seats with a centre dot in their
+//   own party's colour; no amber (the accent)
 //   is ever a data colour in the waffle.
-// - The waffle order is fixed: party blocks contiguous (Democrats,
-//   then Republicans, then others), flagged first inside each block
-//   (isWaffleOrdered).
+// - The waffle order is fixed: clean Democrats, flagged Democrats,
+//   flagged Republicans, clean Republicans, then the rest — clean
+//   seats on the outer edges, the flagged groups meeting in the
+//   middle (isWaffleOrdered).
 // - Steps are idempotent: every step has a graphic-state entry, the
 //   waffle states run 0 -> 1 -> 2 and the stacked states 1 -> 2 -> 3
 //   in step order, and storyStepText is a pure function of the
@@ -91,23 +92,25 @@ test('waffle: House and Senate are separate grids', () => {
   assert.match(rule('.waffle-grid.senate'), /grid-template-columns\s*:\s*repeat\(20,/);
 });
 
-test('waffle: flagged appears only in state 2, lighter tint ringed in full colour', () => {
+test('waffle: flagged appears only in state 2, black seat with a party-coloured centre dot', () => {
   assert.match(
-    rule('.waffles[data-state="2"] .waffle-grid i.d.flagged'),
-    /background\s*:\s*var\(--dem-flagged\)/,
+    rule('.waffles[data-state="2"] .waffle-grid i.flagged'),
+    /background\s*:\s*var\(--flagged-seat\)/,
   );
   assert.match(
-    rule('.waffles[data-state="2"] .waffle-grid i.d.flagged'),
-    /box-shadow\s*:\s*0 0 0 1px var\(--dem-full\)/,
+    rule('.waffle-grid i.d.flagged::after'),
+    /background\s*:\s*var\(--dem-full\)/,
   );
   assert.match(
-    rule('.waffles[data-state="2"] .waffle-grid i.r.flagged'),
-    /background\s*:\s*var\(--rep-flagged\)/,
+    rule('.waffle-grid i.r.flagged::after'),
+    /background\s*:\s*var\(--rep-full\)/,
   );
   assert.match(
-    rule('.waffles[data-state="2"] .waffle-grid i.r.flagged'),
-    /box-shadow\s*:\s*0 0 0 1px var\(--rep-full\)/,
+    rule('.waffles[data-state="2"] .waffle-grid i.flagged::after'),
+    /opacity\s*:\s*1/,
   );
+  // The centre dot is invisible before the overlay step.
+  assert.match(rule('.waffle-grid i.flagged::after'), /opacity\s*:\s*0/);
   // No flagged styling before the overlay step.
   assert.doesNotMatch(CSS, /\.waffles\[data-state="1"\][^{]*\.flagged/);
   // The amber accent is never a data colour in the waffle.
@@ -116,25 +119,30 @@ test('waffle: flagged appears only in state 2, lighter tint ringed in full colou
   }
 });
 
-test('waffle order: party blocks contiguous, flagged first inside each block', () => {
+test('waffle order: clean seats on the outer edges, flagged groups meeting in the middle', () => {
   const page = loadStory();
   const good = [
-    { party: 'Democrats', flagged: true },
     { party: 'Democrats', flagged: false },
+    { party: 'Democrats', flagged: true },
     { party: 'Republicans', flagged: true },
     { party: 'Republicans', flagged: false },
     { party: 'Independents', flagged: false },
   ];
   assert.equal(page(`isWaffleOrdered(${JSON.stringify(good)})`), true);
-  const flaggedLate = [
-    { party: 'Democrats', flagged: false },
+  const flaggedBeforeClean = [
     { party: 'Democrats', flagged: true },
+    { party: 'Democrats', flagged: false },
   ];
-  assert.equal(page(`isWaffleOrdered(${JSON.stringify(flaggedLate)})`), false);
+  assert.equal(page(`isWaffleOrdered(${JSON.stringify(flaggedBeforeClean)})`), false);
+  const cleanBeforeFlaggedR = [
+    { party: 'Republicans', flagged: false },
+    { party: 'Republicans', flagged: true },
+  ];
+  assert.equal(page(`isWaffleOrdered(${JSON.stringify(cleanBeforeFlaggedR)})`), false);
   const splitBlock = [
     { party: 'Democrats', flagged: false },
     { party: 'Republicans', flagged: false },
-    { party: 'Democrats', flagged: false },
+    { party: 'Democrats', flagged: true },
   ];
   assert.equal(page(`isWaffleOrdered(${JSON.stringify(splitBlock)})`), false);
 });
@@ -214,9 +222,14 @@ test('story cards stay visible without JS or scrolly: hiding is scoped under htm
 });
 
 test('step heights are px from innerHeight, never vh', () => {
-  assert.match(rule('.scrolly-step'), /min-height\s*:\s*var\(--step-min/);
+  assert.match(rule('html.js.scrolly .scrolly-step'), /min-height\s*:\s*var\(--step-min/);
   assert.match(JS, /--step-min/);
   assert.match(JS, /innerHeight/);
+});
+
+test('step min-heights are takeover-only: the stacked composition sizes steps to their cards', () => {
+  assert.doesNotMatch(rule('.scrolly-step'), /min-height/);
+  assert.doesNotMatch(CSS, /\n\.scrolly-step\.long\{/);
 });
 
 test('reduced motion is checked in JS and transitions die in CSS', () => {
