@@ -674,8 +674,8 @@ html.js.scrolly .member-view.fading{opacity:0}
 <footer>
 <div class="wrap">
 <p class="foot-fresh">Data through Nov 03, 2026 — 2026 is partial. Full coverage dates in the methodology.</p>
-<details class="foot-coverage"><summary>Coverage end dates — 2026 is partial</summary><p>Data as of — committee money through Oct 14, 2026; individual / self-funding / topline through Oct 14, 2026; independent expenditures through Nov 03, 2026. 2026 is partial. Generated 2026-11-30 17:54 UTC.</p></details>
-<p>Data as of 2026-11-22. Source: FEC bulk filings (weball, pas2, committee master, independent-expenditure files) — see <a href="methodology/">Methodology</a>. Dataset md5: <code>5ab50a18f7b4030246ae3a44314c0dee</code>. Generated 2026-11-30 17:54 UTC.</p>
+<details class="foot-coverage"><summary>Coverage end dates — 2026 is partial</summary><p>Data as of — committee money through Oct 14, 2026; individual / self-funding / topline through Oct 14, 2026; independent expenditures through Nov 03, 2026. 2026 is partial. Generated 2026-11-30 22:27 UTC.</p></details>
+<p>Data as of 2026-11-22. Source: FEC bulk filings (weball, pas2, committee master, independent-expenditure files) — see <a href="methodology/">Methodology</a>. Dataset md5: <code>5ab50a18f7b4030246ae3a44314c0dee</code>. Generated 2026-11-30 22:27 UTC.</p>
 <p>Next cycle: 2028. The Receipts is a voter guide for 2028 — every figure traces to an FEC filing, and the method for every column is written down in the methodology.</p>
 </div>
 </footer>
@@ -1330,9 +1330,21 @@ function initMobileScrolly(){
   initStoryScrollCheck();
   initStoryScrub(true);
   enableStoryFades();
-  initStepDriver(measureMobilePins);
+  afterFontsLoad(()=>{
+    measureMobilePins();
+    initStepDriver(measureMobilePins);
+  });
+}
+
+/* Scrollama re-creates a step's ResizeObserver inside that observer's
+   own callback whenever the step's height changes, which WebKit reports
+   as a ResizeObserver loop error. The web fonts swapping in reflow the
+   step cards, so the step driver starts only once they have loaded. */
+function afterFontsLoad(run){
   if(typeof document !== 'undefined' && document.fonts && document.fonts.ready){
-    document.fonts.ready.then(()=>measureMobilePins());
+    document.fonts.ready.then(run);
+  }else{
+    run();
   }
 }
 
@@ -1513,7 +1525,7 @@ function initStory(){
   initStoryScrollCheck();
   initStoryScrub(false);
   enableStoryFades();
-  initStepDriver();
+  afterFontsLoad(()=>initStepDriver());
 }
 
 if(typeof document !== 'undefined' && document.readyState === 'loading'){
