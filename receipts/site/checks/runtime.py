@@ -337,12 +337,15 @@ def run_story_scrub_checks(story_path):
 
 def segments_complete_at_centre(desktop):
     """Each stacked segment is complete while its own step is centred,
-    and the phase before it is exactly complete by then."""
+    and the phase before it is complete by then. The segment values are
+    scroll-geometry floats, so completion is judged within a tolerance
+    (a finished segment can read 0.9998, never exactly 1); the waffle's
+    class-count assertions stay exact, as classes are discrete."""
     return (
         desktop['aipacCentre']['aipac'] >= 0.9
-        and desktop['corpCentre']['aipac'] == 1
+        and desktop['corpCentre']['aipac'] >= 0.99
         and desktop['corpCentre']['corp'] >= 0.9
-        and desktop['indivCentre']['corp'] == 1
+        and desktop['indivCentre']['corp'] >= 0.99
         and desktop['indivCentre']['rest'] >= 0.9
     )
 
@@ -369,7 +372,7 @@ def story_scrub(audit, site):
     )
     audit.check(
         'story scrub: the stacked segments reveal in phase order',
-        desktop['corpQuarter']['aipac'] == 1 and 0 < desktop['corpQuarter']['corp'] < 1,
+        desktop['corpQuarter']['aipac'] >= 0.99 and 0 < desktop['corpQuarter']['corp'] < 1,
         f'aipac {desktop["corpQuarter"]["aipac"]}, corp {desktop["corpQuarter"]["corp"]}',
     )
     audit.check(
