@@ -315,3 +315,15 @@ test('sliceProgress partitions a section transit into per-step slices', () => {
   assert.equal(page.eval('sliceProgress(1, 2, 3)'), 1);
   assert.equal(page.eval('sliceProgress(0.5, 0, 0)'), 0);
 });
+
+test('segmentProgress completes a segment reveal by its step\'s halfway point', () => {
+  const page = loadPage();
+  // Nothing before the step, half-shown a quarter of the way in,
+  // complete from the halfway point on — the ends match stepProgress.
+  assert.equal(page.eval('segmentProgress(0)'), 0);
+  assert.equal(page.eval('segmentProgress(0.25)'), 0.5);
+  assert.equal(page.eval('segmentProgress(0.5)'), 1);
+  assert.equal(page.eval('segmentProgress(1)'), 1);
+  assert.equal(page.eval('segmentProgress(-0.2)'), 0);
+  assert.equal(page.eval('segmentProgress(1.4)'), 1);
+});
