@@ -217,6 +217,13 @@ inside the pages in headless Chromium by Playwright — renders the Story and
 Explore, opens a drill-down, exercises the CSV path), and checks the generator is deterministic apart
 from the generation timestamp. Any failure exits non-zero.
 
+With `--webkit` it also runs the phone story checks a second time in
+Playwright's WebKit with the iPhone 15 device profile (viewport, touch,
+pixel ratio, Safari user agent). CI passes the flag; the rebuild's own
+verify does not, so a machine without WebKit still rebuilds. That WebKit
+is Safari's engine, not iOS Safari itself, so a pass on a real iPhone
+stays the final check.
+
 The JS rule mirrors (`termRecord`, `tierOf`, `dirtyUnderPreset`, the cycle
 picker) have direct unit tests in `receipts/site/tests/`, run with Node's
 built-in runner and no dependencies — they load the shipped template files
