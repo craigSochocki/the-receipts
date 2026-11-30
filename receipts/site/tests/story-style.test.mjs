@@ -270,3 +270,13 @@ test('stacked scrub: segments follow the scroll, with no CSS transition on top',
   assert.match(JS, /seg-aipac_direct/);
   assert.match(JS, /seg-udp_benefit/);
 });
+
+test('the stacked layout scrubs by section slices; reduced motion keeps final states', () => {
+  assert.match(JS, /initStackedScrub/);
+  assert.match(JS, /'slices'/);
+  // The reduced-motion branch still lands on applyFinalStates, and
+  // the narrow branch is only reached after it.
+  const reducedAt = JS.indexOf('if(storyReducedMotion())');
+  const narrowAt = JS.indexOf('if(storyNarrow())');
+  assert.ok(reducedAt !== -1 && narrowAt !== -1 && reducedAt < narrowAt);
+});

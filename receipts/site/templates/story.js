@@ -377,8 +377,8 @@ function setStoryStep(step){
     const waffles = waffleGraphic.querySelector('.waffles');
     if(waffles && states.waffle !== undefined && !storyScrub) waffles.setAttribute('data-state', String(states.waffle));
     if(states.waffle !== undefined){
-      const title = waffleGraphic.querySelector('.waffle-title');
-      const sub = waffleGraphic.querySelector('.waffle-sub');
+      const title = waffleGraphic.querySelector('#waffle-title');
+      const sub = waffleGraphic.querySelector('#waffle-sub');
       if(title) title.textContent = WAFFLE_TITLES[states.waffle][0];
       if(sub) sub.textContent = WAFFLE_TITLES[states.waffle][1];
     }
@@ -461,10 +461,16 @@ function sweepDots(dots, shown, prev, cls){
 
 function storyProgressOf(id){
   if(!storyScrub) return 0;
+  const viewportH = typeof window !== 'undefined' && window.innerHeight ? window.innerHeight : 800;
+  if(storyScrub.mode === 'slices'){
+    const slice = storyScrub.slices[id];
+    if(!slice || !slice.section.getBoundingClientRect) return 0;
+    const r = slice.section.getBoundingClientRect();
+    return sliceProgress(sectionProgress(r.top, r.height, viewportH), slice.index, slice.count);
+  }
   const el = storyScrub.steps[id];
   if(!el || !el.getBoundingClientRect) return 0;
   const r = el.getBoundingClientRect();
-  const viewportH = typeof window !== 'undefined' && window.innerHeight ? window.innerHeight : 800;
   return stepProgress(r.top, r.height, viewportH * 0.5);
 }
 
@@ -488,6 +494,20 @@ function applyStoryProgress(){
         panel.flagShown = flagged;
       }
     });
+    /* In the stacked layout no step ever becomes current, so the
+       waffle's heading follows the furthest phase the scroll has
+       reached — the same words setStoryStep would have set. */
+    if(storyScrub.mode === 'slices'){
+      const idx = flagP > 0 ? 2 : partyP > 0 ? 1 : 0;
+      if(idx !== storyScrub.titleIdx){
+        storyScrub.titleIdx = idx;
+        const graphic = document.getElementById('waffle-graphic');
+        const title = graphic ? graphic.querySelector('#waffle-title') : null;
+        const sub = graphic ? graphic.querySelector('#waffle-sub') : null;
+        if(title) title.textContent = WAFFLE_TITLES[idx][0];
+        if(sub) sub.textContent = WAFFLE_TITLES[idx][1];
+      }
+    }
   }
   const segP = {
     aipac: storyProgressOf('stacked_aipac'),
@@ -519,21 +539,51 @@ function queueStoryProgress(){
   }
 }
 
-function initStoryScrub(){
+function initStoryScrub(mode){
   const steps = {};
   document.querySelectorAll('.scrolly-step').forEach(el=>{
     const id = el.getAttribute('data-step');
     if(id) steps[id] = el;
   });
+  /* In the stacked layout there are no step boxes to measure: each
+     driven step owns an equal slice of its beat section's transit
+     through the viewport, in story order. */
+  const slices = {};
+  if(mode === 'slices'){
+    const byBeat = {};
+    STORY_STEPS.forEach(id=>{
+      const st = STEP_STATES[id] || {};
+      if(st.waffle === undefined && st.stacked === undefined) return;
+      (byBeat[STEP_BEATS[id][0]] = byBeat[STEP_BEATS[id][0]] || []).push(id);
+    });
+    Object.values(byBeat).forEach(ids=>{
+      ids.forEach((id, index)=>{
+        const el = steps[id];
+        const section = el && el.closest ? el.closest('section') : null;
+        if(section) slices[id] = {section, index, count: ids.length};
+      });
+    });
+  }
   const waffleGraphic = document.getElementById('waffle-graphic');
   const waffles = waffleGraphic ? waffleGraphic.querySelector('.waffles') : null;
   if(waffles) waffles.classList.add('scrubbing');
-  storyScrub = {steps, waffles, panels: collectWafflePanels(), bars: collectStackedBars()};
+  storyScrub = {mode, steps, slices, waffles, panels: collectWafflePanels(), bars: collectStackedBars()};
   if(typeof window !== 'undefined' && typeof window.addEventListener === 'function'){
     window.addEventListener('scroll', queueStoryProgress, {passive: true});
     window.addEventListener('resize', queueStoryProgress);
   }
   applyStoryProgress();
+}
+
+/* The stacked layout (narrow screens) has no takeover: every card
+   and graphic stays in flow, in its final state — except the waffle
+   and the stacked bars, which scrub with the scroll (their slices
+   of each beat's section) instead of sitting at the final frame. */
+function initStackedScrub(){
+  document.querySelectorAll('.scrolly-step').forEach(el=>el.classList.add('active'));
+  document.querySelectorAll('.beat').forEach(el=>el.classList.add('active'));
+  document.querySelectorAll('#beat-member .beat-graphic').forEach(el=>el.setAttribute('data-state', 'member_zoom'));
+  initStoryScrub('slices');
 }
 
 /* Step heights in px from innerHeight, never vh. */
@@ -576,8 +626,8 @@ function renderStory(){
   });
   const waffleGraphic = document.getElementById('waffle-graphic');
   if(waffleGraphic){
-    const title = waffleGraphic.querySelector('.waffle-title');
-    const sub = waffleGraphic.querySelector('.waffle-sub');
+    const title = waffleGraphic.querySelector('#waffle-title');
+    const sub = waffleGraphic.querySelector('#waffle-sub');
     if(title) title.textContent = WAFFLE_TITLES[2][0];
     if(sub) sub.textContent = WAFFLE_TITLES[2][1];
   }
@@ -679,14 +729,22 @@ function initStory(){
   setStepHeights();
   renderStory();
   initFindDistrict();
-  if(!storyScrolly()){
+  if(storyReducedMotion()){
+    applyFinalStates();
+    return;
+  }
+  if(storyNarrow()){
+    initStackedScrub();
+    return;
+  }
+  if(typeof IntersectionObserver === 'undefined'){
     applyFinalStates();
     return;
   }
   document.documentElement.classList.add('scrolly');
   setStoryStep('waffle_all');
   initStoryScrollCheck();
-  initStoryScrub();
+  initStoryScrub('steps');
   /* Scrollama is the step logic; plain IntersectionObserver is only the
      fallback when its script failed to load. Never both at once. */
   if(typeof scrollama !== 'undefined'){
