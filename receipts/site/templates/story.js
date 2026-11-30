@@ -6,8 +6,10 @@
    pictures to earlier steps as the reader scrolls, and refills the
    step texts from the embedded aggregates — the same aggregates the
    static render used (receipts/site/story_data.py). With no
-   JavaScript, with reduced motion, or on a narrow screen, the reader
-   sees the final frame for every beat.
+   JavaScript or with reduced motion, the reader sees the final frame
+   for every beat. On a narrow screen the scrub runs with the driven
+   beats' charts pinned under the top bar while their steps scroll
+   beneath them, so a sweep completes in view there too.
 
    Step order is the story order: the party split comes first, the
    flagged overlay goes on after it, and no dot ever moves — steps
@@ -117,28 +119,15 @@ function scrubShown(progress, count){
   return Math.floor(clamp01(progress) * count);
 }
 
-/* The fraction of a section's full transit through the viewport:
-   0 when its top reaches the viewport bottom, 1 when its bottom
-   leaves the viewport top. The stacked (mobile) layout has no step
-   takeover, so its scrub reads progress off the beat's section. */
-function sectionProgress(top, height, viewportH){
-  if(!(height + viewportH > 0)) return top <= 0 ? 1 : 0;
-  return clamp01((viewportH - top) / (height + viewportH));
-}
-
-/* One step's slice of its beat section's transit, in story order:
-   step i of n owns the i-th equal slice of the section's progress. */
-function sliceProgress(sectionP, index, count){
-  if(!(count > 0)) return 0;
-  return clamp01(sectionP * count - index);
-}
-
-/* A stacked segment's reveal runs over the first half of its step's
-   progress. The step's card is top-aligned, so its narration sits at
-   the viewport middle as the step activates and has left the middle
-   band by the halfway point; the segment completes by then, in sync
-   with the words, instead of finishing only as the next step takes
-   over. The ends are untouched: 0 before the step, 1 from halfway. */
+/* A reveal that completes by its step's halfway point. The step's
+   card is top-aligned, so its narration sits at the viewport middle
+   as the step activates and has left the middle band by the halfway
+   point; the reveal completes by then, in sync with the words,
+   instead of finishing only as the next step takes over. The stacked
+   segments use it in both layouts; on mobile the waffle's party and
+   flag sweeps use it too, because there the narration shares the
+   chart's column, sliding up beneath the pinned chart as the step
+   runs. The ends are untouched: 0 before the step, 1 from halfway. */
 function segmentProgress(stepP){
   return clamp01(stepP * 2);
 }
@@ -509,23 +498,22 @@ function sweepDots(dots, shown, prev, cls){
 
 function storyProgressOf(id){
   if(!storyScrub) return 0;
-  const viewportH = typeof window !== 'undefined' && window.innerHeight ? window.innerHeight : 800;
-  if(storyScrub.mode === 'slices'){
-    const slice = storyScrub.slices[id];
-    if(!slice || !slice.section.getBoundingClientRect) return 0;
-    const r = slice.section.getBoundingClientRect();
-    return sliceProgress(sectionProgress(r.top, r.height, viewportH), slice.index, slice.count);
-  }
   const el = storyScrub.steps[id];
   if(!el || !el.getBoundingClientRect) return 0;
+  const viewportH = typeof window !== 'undefined' && window.innerHeight ? window.innerHeight : 800;
   const r = el.getBoundingClientRect();
   return stepProgress(r.top, r.height, viewportH * 0.5);
 }
 
 function applyStoryProgress(){
   if(!storyScrub) return;
-  const partyP = storyProgressOf('waffle_party');
-  const flagP = storyProgressOf('waffle_flag');
+  /* On mobile the waffle sweeps run on the halfway remap (see
+     segmentProgress); on desktop the card sits beside the chart for
+     the step's whole transit, so the sweeps run its full length. */
+  const partyRaw = storyProgressOf('waffle_party');
+  const flagRaw = storyProgressOf('waffle_flag');
+  const partyP = storyScrub.mobile ? segmentProgress(partyRaw) : partyRaw;
+  const flagP = storyScrub.mobile ? segmentProgress(flagRaw) : flagRaw;
   const waffles = storyScrub.waffles;
   if(waffles){
     const base = flagP > 0 || partyP >= 1 ? '1' : '0';
@@ -542,20 +530,6 @@ function applyStoryProgress(){
         panel.flagShown = flagged;
       }
     });
-    /* In the stacked layout no step ever becomes current, so the
-       waffle's heading follows the furthest phase the scroll has
-       reached — the same words setStoryStep would have set. */
-    if(storyScrub.mode === 'slices'){
-      const idx = flagP > 0 ? 2 : partyP > 0 ? 1 : 0;
-      if(idx !== storyScrub.titleIdx){
-        storyScrub.titleIdx = idx;
-        const graphic = document.getElementById('waffle-graphic');
-        const title = graphic ? graphic.querySelector('#waffle-title') : null;
-        const sub = graphic ? graphic.querySelector('#waffle-sub') : null;
-        if(title) title.textContent = WAFFLE_TITLES[idx][0];
-        if(sub) sub.textContent = WAFFLE_TITLES[idx][1];
-      }
-    }
   }
   const segP = {
     aipac: segmentProgress(storyProgressOf('stacked_aipac')),
@@ -587,35 +561,16 @@ function queueStoryProgress(){
   }
 }
 
-function initStoryScrub(mode){
+function initStoryScrub(mobile){
   const steps = {};
   document.querySelectorAll('.scrolly-step').forEach(el=>{
     const id = el.getAttribute('data-step');
     if(id) steps[id] = el;
   });
-  /* In the stacked layout there are no step boxes to measure: each
-     driven step owns an equal slice of its beat section's transit
-     through the viewport, in story order. */
-  const slices = {};
-  if(mode === 'slices'){
-    const byBeat = {};
-    STORY_STEPS.forEach(id=>{
-      const st = STEP_STATES[id] || {};
-      if(st.waffle === undefined && st.stacked === undefined) return;
-      (byBeat[STEP_BEATS[id][0]] = byBeat[STEP_BEATS[id][0]] || []).push(id);
-    });
-    Object.values(byBeat).forEach(ids=>{
-      ids.forEach((id, index)=>{
-        const el = steps[id];
-        const section = el && el.closest ? el.closest('section') : null;
-        if(section) slices[id] = {section, index, count: ids.length};
-      });
-    });
-  }
   const waffleGraphic = document.getElementById('waffle-graphic');
   const waffles = waffleGraphic ? waffleGraphic.querySelector('.waffles') : null;
   if(waffles) waffles.classList.add('scrubbing');
-  storyScrub = {mode, steps, slices, waffles, panels: collectWafflePanels(), bars: collectStackedBars()};
+  storyScrub = {mobile: !!mobile, steps, waffles, panels: collectWafflePanels(), bars: collectStackedBars()};
   if(typeof window !== 'undefined' && typeof window.addEventListener === 'function'){
     window.addEventListener('scroll', queueStoryProgress, {passive: true});
     window.addEventListener('resize', queueStoryProgress);
@@ -623,15 +578,75 @@ function initStoryScrub(mode){
   applyStoryProgress();
 }
 
-/* The stacked layout (narrow screens) has no takeover: every card
-   and graphic stays in flow, in its final state — except the waffle
-   and the stacked bars, which scrub with the scroll (their slices
-   of each beat's section) instead of sitting at the final frame. */
-function initStackedScrub(){
-  document.querySelectorAll('.scrolly-step').forEach(el=>el.classList.add('active'));
-  document.querySelectorAll('.beat').forEach(el=>el.classList.add('active'));
-  document.querySelectorAll('#beat-member .beat-graphic').forEach(el=>el.setAttribute('data-state', 'member_zoom'));
-  initStoryScrub('slices');
+/* The pinned panels' measurements, taken from the live layout (web
+   fonts change both numbers): the pin offset clears the top bar
+   exactly, and Beat 4's panel is held at its tallest view's height
+   so a view change cannot grow the panel mid-beat and shove the
+   steps down. */
+function measureMobilePins(){
+  const root = document.documentElement;
+  const topbar = document.querySelector('.topbar');
+  if(topbar && root && root.style) root.style.setProperty('--pin-top', Math.round(topbar.offsetHeight) + 'px');
+  const graphic = document.querySelector('#beat-member .beat-graphic');
+  const pin = graphic ? graphic.querySelector('.beat-pin') : null;
+  if(!graphic || !pin || !pin.style) return;
+  pin.style.setProperty('--member-pin-min', '0px');
+  const current = graphic.getAttribute('data-state') || 'member';
+  let tallest = 0;
+  ['member', 'member_trend', 'member_zoom'].forEach(state=>{
+    graphic.setAttribute('data-state', state);
+    tallest = Math.max(tallest, pin.offsetHeight);
+  });
+  graphic.setAttribute('data-state', current);
+  if(tallest > 0) pin.style.setProperty('--member-pin-min', tallest + 'px');
+}
+
+/* Scrollama is the step logic; plain IntersectionObserver is only
+   the fallback when its script failed to load. Never both at once.
+   On resize the step is re-derived from the scroll position, so a
+   jump or a rotation lands on the same step a slow scroll would;
+   onResize runs the caller's own re-measurement first. */
+function initStepDriver(onResize){
+  if(typeof scrollama !== 'undefined'){
+    const scroller = scrollama();
+    scroller.setup({step: '.scrolly-step', offset: 0.5});
+    scroller.onStepEnter(resp=>{
+      if(resp && resp.element) setStoryStep(resp.element.getAttribute('data-step'));
+    });
+    if(typeof window !== 'undefined' && typeof window.addEventListener === 'function'){
+      window.addEventListener('resize', ()=>{
+        try{ scroller.resize(); }catch(e){}
+        setStepHeights();
+        if(onResize) onResize();
+        setStoryStep(storyStepFromScroll());
+      });
+    }
+    return;
+  }
+  const io = new IntersectionObserver(entries=>{
+    entries.forEach(en=>{
+      if(en.isIntersecting) setStoryStep(en.target.getAttribute('data-step'));
+    });
+  }, {rootMargin: '-45% 0px -45% 0px'});
+  document.querySelectorAll('.scrolly-step').forEach(s=>io.observe(s));
+}
+
+/* The narrow layout's takeover (html.mscrolly, style.css): the
+   driven beats' charts pin under the top bar while their steps
+   scroll beneath them, driven by the same step geometry as the
+   desktop takeover — so on a phone a sweep completes while its
+   chart is still on screen, instead of as the chart scrolls away. */
+function initMobileScrolly(){
+  document.documentElement.classList.add('mscrolly');
+  measureMobilePins();
+  setStoryStep('waffle_all');
+  initStoryScrollCheck();
+  initStoryScrub(true);
+  enableStoryFades();
+  initStepDriver(measureMobilePins);
+  if(typeof document !== 'undefined' && document.fonts && document.fonts.ready){
+    document.fonts.ready.then(()=>measureMobilePins());
+  }
 }
 
 /* Step heights in px from innerHeight, never vh. */
@@ -795,7 +810,11 @@ function initStory(){
     return;
   }
   if(storyNarrow()){
-    initStackedScrub();
+    if(typeof IntersectionObserver === 'undefined'){
+      applyFinalStates();
+      return;
+    }
+    initMobileScrolly();
     return;
   }
   if(typeof IntersectionObserver === 'undefined'){
@@ -805,31 +824,9 @@ function initStory(){
   document.documentElement.classList.add('scrolly');
   setStoryStep('waffle_all');
   initStoryScrollCheck();
-  initStoryScrub('steps');
+  initStoryScrub(false);
   enableStoryFades();
-  /* Scrollama is the step logic; plain IntersectionObserver is only the
-     fallback when its script failed to load. Never both at once. */
-  if(typeof scrollama !== 'undefined'){
-    const scroller = scrollama();
-    scroller.setup({step: '.scrolly-step', offset: 0.5});
-    scroller.onStepEnter(resp=>{
-      if(resp && resp.element) setStoryStep(resp.element.getAttribute('data-step'));
-    });
-    if(typeof window !== 'undefined' && typeof window.addEventListener === 'function'){
-      window.addEventListener('resize', ()=>{
-        try{ scroller.resize(); }catch(e){}
-        setStepHeights();
-        setStoryStep(storyStepFromScroll());
-      });
-    }
-    return;
-  }
-  const io = new IntersectionObserver(entries=>{
-    entries.forEach(en=>{
-      if(en.isIntersecting) setStoryStep(en.target.getAttribute('data-step'));
-    });
-  }, {rootMargin: '-45% 0px -45% 0px'});
-  document.querySelectorAll('.scrolly-step').forEach(s=>io.observe(s));
+  initStepDriver();
 }
 
 if(typeof document !== 'undefined' && document.readyState === 'loading'){

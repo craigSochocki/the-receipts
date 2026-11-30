@@ -401,7 +401,8 @@ html.js.scrolly .member-view.fading{opacity:0}
   font-weight:500; line-height:1.3; max-width:640px; margin:0 auto;
 }
 
-/* ---------- mobile: stack, never pin ---------- */
+/* ---------- mobile: stacked; under the pinned mode (html.mscrolly,
+   set by story.js) the driven beats' charts pin ---------- */
 @media (max-width:760px){
   .beat-grid{grid-template-columns:1fr}
   .beat-graphic{position:static; top:auto; padding-bottom:8px}
@@ -416,6 +417,52 @@ html.js.scrolly .member-view.fading{opacity:0}
      flow on narrow screens. */
   .story-progress{position:static}
   .rank-row{grid-template-columns:minmax(0, 1.2fr) 1fr auto}
+
+  /* The pinned mobile story: a driven beat's chart sticks under the
+     top bar while the beat's steps scroll beneath it, so a sweep
+     completes in view instead of finishing as the chart leaves the
+     screen. The graphic box dissolves (display:contents) so the
+     chart's sticky containing block is the beat grid — the whole
+     beat — while the prose around the chart (titles, legend, source
+     lines) stays in flow and scrolls. Only the chart pins: the
+     waffles, the stacked panels (.beat-pin), the member views
+     (.beat-pin). --pin-top is the top bar's height, measured by
+     story.js, so the panel clears it exactly. */
+  html.js.mscrolly .beat-grid{display:block}
+  html.js.mscrolly #beat-waffle .beat-graphic,
+  html.js.mscrolly #beat-stacked .beat-graphic,
+  html.js.mscrolly #beat-member .beat-graphic{display:contents}
+  html.js.mscrolly #beat-waffle .waffles,
+  html.js.mscrolly .beat-pin{
+    position:sticky; top:var(--pin-top, 111px); z-index:20;
+    background:var(--paper); padding:12px 0 14px;
+    border-bottom:1px solid var(--hairline);
+  }
+  /* Beat 4's panel keeps the tallest view's height (--member-pin-min,
+     measured by story.js) so the panel cannot grow mid-beat and shove
+     the steps down when the view changes. */
+  html.js.mscrolly #beat-member .beat-pin{min-height:var(--member-pin-min, 510px)}
+  /* Scroll room for the driven steps — takeover scaffolding scoped
+     to the pinned mode, exactly as the desktop heights are scoped to
+     html.js.scrolly: without the mode (reduced motion, no JS) a step
+     stays exactly as tall as its card. */
+  html.js.mscrolly #beat-waffle .scrolly-step,
+  html.js.mscrolly #beat-member .scrolly-step{min-height:var(--step-min, 520px); margin-bottom:0}
+  html.js.mscrolly #beat-stacked .scrolly-step{min-height:calc(var(--step-min, 520px) * 1.5); margin-bottom:0}
+  /* One card at a time under the pinned chart, as under the desktop
+     takeover; without the mode every card stays visible. */
+  html.js.mscrolly .scrolly-step{opacity:.28; transition:opacity .4s cubic-bezier(.4,0,.2,1)}
+  html.js.mscrolly .scrolly-step.active{opacity:1}
+  html.js.mscrolly .scrolly-step .card{opacity:0}
+  html.js.mscrolly .scrolly-step.active .card{opacity:1}
+  /* The member views take turns inside the pinned panel, with the
+     same fade-through swap as the desktop takeover. */
+  html.js.mscrolly .member-view{display:none}
+  html.js.mscrolly [data-state="member"] .member-view[data-view="member"],
+  html.js.mscrolly [data-state="member_trend"] .member-view[data-view="member_trend"],
+  html.js.mscrolly [data-state="member_zoom"] .member-view[data-view="member_zoom"]{display:block}
+  html.js.mscrolly.fades-on .member-view{transition:opacity .18s cubic-bezier(.4,0,.2,1)}
+  html.js.mscrolly .member-view.fading{opacity:0}
 }
 </style>
 <style>/* Explore page styles. Shared tokens live in style.css (Story worker
@@ -755,8 +802,8 @@ b.dot.uncalled{background:transparent;box-shadow:inset 0 0 0 1.5px var(--ink-fai
 <footer>
 <div class="wrap">
 <p class="foot-fresh">Data through Nov 03, 2026 — 2026 is partial. Full coverage dates in the methodology.</p>
-<details class="foot-coverage"><summary>Coverage end dates — 2026 is partial</summary><p>Data as of — committee money through Oct 14, 2026; individual / self-funding / topline through Oct 14, 2026; independent expenditures through Nov 03, 2026. 2026 is partial. Generated 2026-11-30 14:43 UTC.</p></details>
-<p>Data as of 2026-11-22. Source: FEC bulk filings (weball, pas2, committee master, independent-expenditure files) — see <a href="../methodology/">Methodology</a>. Dataset md5: <code>5ab50a18f7b4030246ae3a44314c0dee</code>. Generated 2026-11-30 14:43 UTC.</p>
+<details class="foot-coverage"><summary>Coverage end dates — 2026 is partial</summary><p>Data as of — committee money through Oct 14, 2026; individual / self-funding / topline through Oct 14, 2026; independent expenditures through Nov 03, 2026. 2026 is partial. Generated 2026-11-30 17:54 UTC.</p></details>
+<p>Data as of 2026-11-22. Source: FEC bulk filings (weball, pas2, committee master, independent-expenditure files) — see <a href="../methodology/">Methodology</a>. Dataset md5: <code>5ab50a18f7b4030246ae3a44314c0dee</code>. Generated 2026-11-30 17:54 UTC.</p>
 <p>Next cycle: 2028. The Receipts is a voter guide for 2028 — every figure traces to an FEC filing, and the method for every column is written down in the methodology.</p>
 </div>
 </footer>

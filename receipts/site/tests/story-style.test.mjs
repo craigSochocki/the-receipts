@@ -271,9 +271,33 @@ test('stacked scrub: segments follow the scroll, with no CSS transition on top',
   assert.match(JS, /seg-udp_benefit/);
 });
 
-test('the stacked layout scrubs by section slices; reduced motion keeps final states', () => {
-  assert.match(JS, /initStackedScrub/);
-  assert.match(JS, /'slices'/);
+test('the mobile story pins its charts and drives them from the steps; reduced motion keeps final states', () => {
+  assert.match(JS, /initMobileScrolly/);
+  assert.match(JS, /mscrolly/);
+  // Progress comes from the step boxes, as on desktop: the section
+  // slices the stacked layout used are gone.
+  assert.doesNotMatch(JS, /sliceProgress|sectionProgress|'slices'/);
+  // The driven charts pin under the top bar, scoped to the mode, and
+  // the graphic box dissolves so the chart's containing block is the
+  // whole beat.
+  const pin = CSS.match(/html\.js\.mscrolly #beat-waffle \.waffles,\s*html\.js\.mscrolly \.beat-pin\{([^}]*)\}/);
+  assert.ok(pin, 'missing pinned-panel rule');
+  assert.match(pin[1], /position\s*:\s*sticky/);
+  assert.match(pin[1], /top\s*:\s*var\(--pin-top/);
+  assert.match(
+    CSS,
+    /html\.js\.mscrolly #beat-waffle \.beat-graphic,\s*html\.js\.mscrolly #beat-stacked \.beat-graphic,\s*html\.js\.mscrolly #beat-member \.beat-graphic\{display:contents\}/,
+  );
+  // The driven steps' scroll room is scoped to the mode too, and the
+  // member views take turns inside the pinned panel.
+  assert.match(
+    rule('html.js.mscrolly #beat-member .scrolly-step'),
+    /min-height\s*:\s*var\(--step-min/,
+  );
+  assert.match(
+    rule('html.js.mscrolly [data-state="member_zoom"] .member-view[data-view="member_zoom"]'),
+    /display\s*:\s*block/,
+  );
   // The reduced-motion branch still lands on applyFinalStates, and
   // the narrow branch is only reached after it.
   const reducedAt = JS.indexOf('if(storyReducedMotion())');

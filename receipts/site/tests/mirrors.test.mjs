@@ -292,30 +292,6 @@ test('scrubShown shows the first floor(p * count) items, exactly', () => {
   assert.equal(page.eval('scrubShown(0.5, 0)'), 0);
 });
 
-test('sectionProgress runs 0 to 1 across a section\'s full transit', () => {
-  const page = loadPage();
-  // Top at the viewport bottom: the transit has not begun.
-  assert.equal(page.eval('sectionProgress(800, 1200, 800)'), 0);
-  // Halfway: top + height/2 + viewport/2 of travel done.
-  assert.equal(page.eval('sectionProgress(-200, 1200, 800)'), 0.5);
-  // Bottom at the viewport top: the transit is complete.
-  assert.equal(page.eval('sectionProgress(-1200, 1200, 800)'), 1);
-  assert.equal(page.eval('sectionProgress(4000, 1200, 800)'), 0);
-  assert.equal(page.eval('sectionProgress(-9000, 1200, 800)'), 1);
-});
-
-test('sliceProgress partitions a section transit into per-step slices', () => {
-  const page = loadPage();
-  // Three steps: at the section's midpoint the first slice is done,
-  // the second is half done, the third has not started.
-  assert.equal(page.eval('sliceProgress(0.5, 0, 3)'), 1);
-  assert.equal(page.eval('sliceProgress(0.5, 1, 3)'), 0.5);
-  assert.equal(page.eval('sliceProgress(0.5, 2, 3)'), 0);
-  assert.equal(page.eval('sliceProgress(0, 0, 3)'), 0);
-  assert.equal(page.eval('sliceProgress(1, 2, 3)'), 1);
-  assert.equal(page.eval('sliceProgress(0.5, 0, 0)'), 0);
-});
-
 test('segmentProgress completes a segment reveal by its step\'s halfway point', () => {
   const page = loadPage();
   // Nothing before the step, half-shown a quarter of the way in,
