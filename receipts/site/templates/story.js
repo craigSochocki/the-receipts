@@ -375,7 +375,7 @@ function setStoryStep(step){
   const waffleGraphic = document.getElementById('waffle-graphic');
   if(waffleGraphic){
     const waffles = waffleGraphic.querySelector('.waffles');
-    if(waffles && states.waffle !== undefined) waffles.setAttribute('data-state', String(states.waffle));
+    if(waffles && states.waffle !== undefined && !storyScrub) waffles.setAttribute('data-state', String(states.waffle));
     if(states.waffle !== undefined){
       const title = waffleGraphic.querySelector('.waffle-title');
       const sub = waffleGraphic.querySelector('.waffle-sub');
@@ -395,6 +395,103 @@ function setStoryStep(step){
     const beat = STEP_BEATS[step];
     label.textContent = beat[0] ? beat[0] + ' / 6 — ' + beat[1] : beat[1];
   }
+  if(storyScrub) applyStoryProgress();
+}
+
+/* ---- the scrub driver ----
+
+   While the reader scrolls, the waffle's party fill and flagged
+   overlay sweep with the scroll instead of flipping at the step:
+   progress comes from the pure geometry above, applied from a
+   requestAnimationFrame-throttled passive scroll listener. The
+   driver owns the waffle's data-state while it runs — the base
+   state is the last completed phase and per-dot classes carry the
+   sweep — so setStoryStep skips its waffle write; the step titles
+   stay step-driven. At progress 0 and 1 the picture is exactly the
+   data-state 0 / 1 / 2 end states. */
+
+let storyScrub = null;
+
+function collectWafflePanels(){
+  const panels = [];
+  document.querySelectorAll('.waffle-grid').forEach(grid=>{
+    const dots = Array.from(grid.children);
+    panels.push({
+      party: dots.filter(d=>!d.classList.contains('open')),
+      flagged: dots.filter(d=>d.classList.contains('flagged')),
+      partyShown: -1,
+      flagShown: -1,
+    });
+  });
+  return panels;
+}
+
+/* Toggle a class on the dots between the old and new shown counts. */
+function sweepDots(dots, shown, prev, cls){
+  const from = prev < 0 ? 0 : prev;
+  const lo = Math.min(from, shown), hi = Math.max(from, shown);
+  for(let i = lo; i < hi; i++) dots[i].classList.toggle(cls, i < shown);
+}
+
+function storyProgressOf(id){
+  if(!storyScrub) return 0;
+  const el = storyScrub.steps[id];
+  if(!el || !el.getBoundingClientRect) return 0;
+  const r = el.getBoundingClientRect();
+  const viewportH = typeof window !== 'undefined' && window.innerHeight ? window.innerHeight : 800;
+  return stepProgress(r.top, r.height, viewportH * 0.5);
+}
+
+function applyStoryProgress(){
+  if(!storyScrub) return;
+  const partyP = storyProgressOf('waffle_party');
+  const flagP = storyProgressOf('waffle_flag');
+  const waffles = storyScrub.waffles;
+  if(waffles){
+    const base = flagP > 0 || partyP >= 1 ? '1' : '0';
+    if(waffles.getAttribute('data-state') !== base) waffles.setAttribute('data-state', base);
+    storyScrub.panels.forEach(panel=>{
+      const shown = scrubShown(partyP, panel.party.length);
+      if(shown !== panel.partyShown){
+        sweepDots(panel.party, shown, panel.partyShown, 'p-fill');
+        panel.partyShown = shown;
+      }
+      const flagged = scrubShown(flagP, panel.flagged.length);
+      if(flagged !== panel.flagShown){
+        sweepDots(panel.flagged, flagged, panel.flagShown, 'f-on');
+        panel.flagShown = flagged;
+      }
+    });
+  }
+}
+
+let storyProgressQueued = false;
+function queueStoryProgress(){
+  if(storyProgressQueued || !storyScrub) return;
+  storyProgressQueued = true;
+  const done = ()=>{ storyProgressQueued = false; applyStoryProgress(); };
+  if(typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function'){
+    window.requestAnimationFrame(done);
+  }else{
+    done();
+  }
+}
+
+function initStoryScrub(){
+  const steps = {};
+  document.querySelectorAll('.scrolly-step').forEach(el=>{
+    const id = el.getAttribute('data-step');
+    if(id) steps[id] = el;
+  });
+  const waffleGraphic = document.getElementById('waffle-graphic');
+  const waffles = waffleGraphic ? waffleGraphic.querySelector('.waffles') : null;
+  if(waffles) waffles.classList.add('scrubbing');
+  storyScrub = {steps, waffles, panels: collectWafflePanels()};
+  if(typeof window !== 'undefined' && typeof window.addEventListener === 'function'){
+    window.addEventListener('scroll', queueStoryProgress, {passive: true});
+    window.addEventListener('resize', queueStoryProgress);
+  }
+  applyStoryProgress();
 }
 
 /* Step heights in px from innerHeight, never vh. */
@@ -547,6 +644,7 @@ function initStory(){
   document.documentElement.classList.add('scrolly');
   setStoryStep('waffle_all');
   initStoryScrollCheck();
+  initStoryScrub();
   /* Scrollama is the step logic; plain IntersectionObserver is only the
      fallback when its script failed to load. Never both at once. */
   if(typeof scrollama !== 'undefined'){

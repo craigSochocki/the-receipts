@@ -215,6 +215,18 @@ html.js.scrolly .scrolly-step.active .card{opacity:1}
 .waffles[data-state="2"] .waffle-grid i.flagged::after{opacity:1}
 .waffles[data-state="0"] .waffle-grid i.open,
 .waffles[data-state="1"] .waffle-grid i.open{background:transparent; box-shadow:inset 0 0 0 1px var(--hairline-strong)}
+/* While the scrub driver runs, the sweep is per dot: p-fill paints a
+   seat's party colour ahead of the state flip, f-on turns a flagged
+   seat black ahead of state 2. These rules outrank the data-state
+   rules they refine; the driver's base state is the last completed
+   phase, so at the ends of a sweep the picture is exactly the
+   data-state end state. */
+.waffles.scrubbing .waffle-grid i.d.p-fill{background:var(--dem-full)}
+.waffles.scrubbing .waffle-grid i.r.p-fill{background:var(--rep-full)}
+.waffles.scrubbing .waffle-grid i.i.p-fill,
+.waffles.scrubbing .waffle-grid i.o.p-fill{background:var(--ink-faint)}
+.waffles.scrubbing .waffle-grid i.flagged.f-on{background:var(--flagged-seat)}
+.waffles.scrubbing .waffle-grid i.flagged.f-on::after{opacity:1}
 
 /* ---------- legend dots ---------- */
 .legend{display:flex; gap:16px; flex-wrap:wrap; font-size:12.5px; color:var(--ink-soft); margin-top:16px}

@@ -239,3 +239,26 @@ test('reduced motion is checked in JS and transitions die in CSS', () => {
   assert.ok(m, 'missing reduced-motion media block');
   assert.match(m[1], /transition\s*:\s*none/);
 });
+
+test('waffle scrub: per-dot sweep rules outrank the data-state rules', () => {
+  assert.match(
+    rule('.waffles.scrubbing .waffle-grid i.d.p-fill'),
+    /background\s*:\s*var\(--dem-full\)/,
+  );
+  assert.match(
+    rule('.waffles.scrubbing .waffle-grid i.r.p-fill'),
+    /background\s*:\s*var\(--rep-full\)/,
+  );
+  assert.match(
+    rule('.waffles.scrubbing .waffle-grid i.flagged.f-on'),
+    /background\s*:\s*var\(--flagged-seat\)/,
+  );
+  assert.match(
+    rule('.waffles.scrubbing .waffle-grid i.flagged.f-on::after'),
+    /opacity\s*:\s*1/,
+  );
+  // The driver owns the waffle while it runs: setStoryStep's write
+  // is skipped, and progress is applied from the scroll listener.
+  assert.match(JS, /initStoryScrub/);
+  assert.match(JS, /applyStoryProgress/);
+});
