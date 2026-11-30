@@ -345,6 +345,9 @@ html.js.scrolly [data-state="member_zoom"] .member-view[data-view="member_zoom"]
   html.js.scrolly .scrolly-step{min-height:calc(var(--step-min, 520px) * .8)}
   html.js.scrolly .scrolly-step.long{min-height:calc(var(--step-min, 520px) * 1.2)}
   .hero{padding-top:48px}
-  .story-progress{top:0}
+  /* The progress label never updates without the takeover, and at
+     top:0 it sticks hidden behind the sticky top bar — keep it in
+     flow on narrow screens. */
+  .story-progress{position:static}
   .rank-row{grid-template-columns:minmax(0, 1.2fr) 1fr auto}
 }
