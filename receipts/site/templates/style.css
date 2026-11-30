@@ -2,8 +2,10 @@
    Tokens and the story's look come from the wireframe proposal
    (new-site-wireframe-proposal.html): flat paper, hairlines,
    whitespace, no cards or shadows. Amber is the proposal's own
-   accent, never a data colour. Flagged is always the lighter tint
-   of the member's own party colour — never a third colour. */
+   accent, never a data colour. On the Story waffles a flagged seat
+   turns black, with a centre dot in the member's own party colour;
+   the district map keeps the lighter tint of the party colour.
+   Flagged is never a third colour. */
 :root{
   --paper:#faf8f3;
   --paper-2:#f2eee4;
@@ -21,6 +23,7 @@
   --rep-full:#a63d40;
   --rep-flagged:#e2aca6;
   --grey-dot:#c9c2b2;
+  --flagged-seat:#171410;
   --good:#3f6b4f;
   --radius:4px;
   --measure:660px;
@@ -43,6 +46,7 @@
     --rep-full:#cf7a72;
     --rep-flagged:#eec4be;
     --grey-dot:#4a453a;
+    --flagged-seat:#050404;
     --good:#8fc09e;
   }
 }
@@ -179,6 +183,7 @@ html.js.scrolly .scrolly-step.active .card{opacity:1}
 .waffle-grid.senate{grid-template-columns:repeat(20, 1fr); max-width:320px}
 .waffle-grid i{
   display:block; aspect-ratio:1; border-radius:50%; background:var(--grey-dot);
+  position:relative;
   transition:background-color .4s cubic-bezier(.4,0,.2,1), box-shadow .4s cubic-bezier(.4,0,.2,1);
 }
 .waffle-grid i.open{background:transparent; box-shadow:inset 0 0 0 1px var(--hairline-strong); border-radius:50%}
@@ -186,9 +191,10 @@ html.js.scrolly .scrolly-step.active .card{opacity:1}
 /* State 1 is the party split, grouped: Democrats in one block,
    Republicans in one block, independents last. State 2 overlays the
    flag on top of that split — no dot moves, unflagged members keep
-   their usual full blue / red, and flagged members switch to the
-   lighter tint of their own party's colour, ringed in the full
-   party colour. No amber, no third colour, anywhere. */
+   their usual full blue / red, and a flagged seat turns black with
+   a small dot of its own party's colour in the centre, so the seat
+   reads as flagged and its party still shows. No amber, no third
+   colour, anywhere. */
 .waffles[data-state="1"] .waffle-grid i.d,
 .waffles[data-state="2"] .waffle-grid i.d{background:var(--dem-full)}
 .waffles[data-state="1"] .waffle-grid i.r,
@@ -197,10 +203,16 @@ html.js.scrolly .scrolly-step.active .card{opacity:1}
 .waffles[data-state="1"] .waffle-grid i.o,
 .waffles[data-state="2"] .waffle-grid i.i,
 .waffles[data-state="2"] .waffle-grid i.o{background:var(--ink-faint)}
-.waffles[data-state="2"] .waffle-grid i.d.flagged{background:var(--dem-flagged); box-shadow:0 0 0 1px var(--dem-full)}
-.waffles[data-state="2"] .waffle-grid i.r.flagged{background:var(--rep-flagged); box-shadow:0 0 0 1px var(--rep-full)}
-.waffles[data-state="2"] .waffle-grid i.i.flagged,
-.waffles[data-state="2"] .waffle-grid i.o.flagged{background:var(--grey-dot); box-shadow:0 0 0 1px var(--ink-faint)}
+.waffle-grid i.flagged::after{
+  content:""; position:absolute; left:50%; top:50%; width:38%; height:38%;
+  border-radius:50%; transform:translate(-50%,-50%); opacity:0;
+  transition:opacity .4s cubic-bezier(.4,0,.2,1);
+}
+.waffle-grid i.d.flagged::after{background:var(--dem-full)}
+.waffle-grid i.r.flagged::after{background:var(--rep-full)}
+.waffle-grid i.i.flagged::after, .waffle-grid i.o.flagged::after{background:var(--paper)}
+.waffles[data-state="2"] .waffle-grid i.flagged{background:var(--flagged-seat)}
+.waffles[data-state="2"] .waffle-grid i.flagged::after{opacity:1}
 .waffles[data-state="0"] .waffle-grid i.open,
 .waffles[data-state="1"] .waffle-grid i.open{background:transparent; box-shadow:inset 0 0 0 1px var(--hairline-strong)}
 
@@ -212,6 +224,18 @@ html.js.scrolly .scrolly-step.active .card{opacity:1}
 .dot.dem-flagged{background:var(--dem-flagged); box-shadow:0 0 0 1px var(--dem-full)}
 .dot.rep-full{background:var(--rep-full)}
 .dot.rep-flagged{background:var(--rep-flagged); box-shadow:0 0 0 1px var(--rep-full)}
+/* The waffle legend shows the flagged symbol itself — a black seat
+   with the party's colour in the centre. (The map legend keeps the
+   tint dot: the map still fills dirty districts with the tint.) */
+#waffle-legend .dot.dem-flagged, #waffle-legend .dot.rep-flagged{
+  background:var(--flagged-seat); box-shadow:none; position:relative;
+}
+#waffle-legend .dot.dem-flagged::after, #waffle-legend .dot.rep-flagged::after{
+  content:""; position:absolute; left:50%; top:50%; width:42%; height:42%;
+  border-radius:50%; transform:translate(-50%,-50%);
+}
+#waffle-legend .dot.dem-flagged::after{background:var(--dem-full)}
+#waffle-legend .dot.rep-flagged::after{background:var(--rep-full)}
 .dot.below{background:var(--dem-full); opacity:.55}
 .dot.clean{background:var(--dem-full)}
 .dot.open{background:transparent; box-shadow:inset 0 0 0 1px var(--hairline-strong)}

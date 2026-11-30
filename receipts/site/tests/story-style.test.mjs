@@ -5,8 +5,8 @@
 //   (waffle_all < waffle_party < waffle_flag), and the step list is
 //   exactly the six beats plus the rest beat.
 // - The waffle: House and Senate are separate grids; flagged members
-//   appear only in state 2, in the lighter tint of their own party's
-//   colour, ringed in the full party colour; no amber (the accent)
+//   appear only in state 2, as black seats with a centre dot in their
+//   own party's colour; no amber (the accent)
 //   is ever a data colour in the waffle.
 // - The waffle order is fixed: party blocks contiguous (Democrats,
 //   then Republicans, then others), flagged first inside each block
@@ -91,23 +91,25 @@ test('waffle: House and Senate are separate grids', () => {
   assert.match(rule('.waffle-grid.senate'), /grid-template-columns\s*:\s*repeat\(20,/);
 });
 
-test('waffle: flagged appears only in state 2, lighter tint ringed in full colour', () => {
+test('waffle: flagged appears only in state 2, black seat with a party-coloured centre dot', () => {
   assert.match(
-    rule('.waffles[data-state="2"] .waffle-grid i.d.flagged'),
-    /background\s*:\s*var\(--dem-flagged\)/,
+    rule('.waffles[data-state="2"] .waffle-grid i.flagged'),
+    /background\s*:\s*var\(--flagged-seat\)/,
   );
   assert.match(
-    rule('.waffles[data-state="2"] .waffle-grid i.d.flagged'),
-    /box-shadow\s*:\s*0 0 0 1px var\(--dem-full\)/,
+    rule('.waffle-grid i.d.flagged::after'),
+    /background\s*:\s*var\(--dem-full\)/,
   );
   assert.match(
-    rule('.waffles[data-state="2"] .waffle-grid i.r.flagged'),
-    /background\s*:\s*var\(--rep-flagged\)/,
+    rule('.waffle-grid i.r.flagged::after'),
+    /background\s*:\s*var\(--rep-full\)/,
   );
   assert.match(
-    rule('.waffles[data-state="2"] .waffle-grid i.r.flagged'),
-    /box-shadow\s*:\s*0 0 0 1px var\(--rep-full\)/,
+    rule('.waffles[data-state="2"] .waffle-grid i.flagged::after'),
+    /opacity\s*:\s*1/,
   );
+  // The centre dot is invisible before the overlay step.
+  assert.match(rule('.waffle-grid i.flagged::after'), /opacity\s*:\s*0/);
   // No flagged styling before the overlay step.
   assert.doesNotMatch(CSS, /\.waffles\[data-state="1"\][^{]*\.flagged/);
   // The amber accent is never a data colour in the waffle.
