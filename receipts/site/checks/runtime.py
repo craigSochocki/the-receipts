@@ -130,10 +130,12 @@ def runtime_smoke_test(audit, site):
         audit.pin(f'smoke test {key}', f'site.smoke.{key}', value)
 
 
-# The stacked (non-scrolly) composition at a phone width: the takeover
-# stays off, every step appears once, no two visible cards overlap,
-# and no step is taller than its card — the scrolly step heights are
-# takeover scaffolding and must not leak into the stacked layout.
+# The phone-width story, in both of its compositions. With motion,
+# the pinned mode (html.mscrolly) runs: every step appears once and
+# no two visible cards overlap. With reduced motion the stacked
+# composition stays: no takeover, no pin, every step appears once,
+# no overlaps, and no step is taller than its card — the pinned
+# mode's step heights are scaffolding and must not leak into it.
 MOBILE_STORY_JS = r"""
 async () => {
   document.documentElement.style.scrollBehavior = 'auto';
@@ -174,6 +176,8 @@ async () => {
   window.scrollTo(0, 0);
   return {
     scrolly: document.documentElement.classList.contains('scrolly'),
+    mscrolly: document.documentElement.classList.contains('mscrolly'),
+    wafflePos: getComputedStyle(document.querySelector('.waffles')).position,
     steps,
     overlaps,
     maxVisibleCards: Math.max(...seen),
@@ -182,8 +186,8 @@ async () => {
 """
 
 
-def run_mobile_story_check(story_path):
-    """Scroll the Story page at a phone width; the stacked layout it found."""
+def run_mobile_story_check(story_path, reduced=False):
+    """Scroll the Story page at a phone width; the layout it found."""
     from playwright.sync_api import sync_playwright
 
     with sync_playwright() as playwright:
@@ -192,6 +196,8 @@ def run_mobile_story_check(story_path):
             tab = browser.new_page(viewport={'width': 390, 'height': 844})
             errors = []
             tab.on('pageerror', lambda error: errors.append(str(error)))
+            if reduced:
+                tab.emulate_media(reduced_motion='reduce')
             tab.goto(story_path.resolve().as_uri())
             tab.wait_for_timeout(600)
             result = tab.evaluate(MOBILE_STORY_JS)
@@ -202,38 +208,65 @@ def run_mobile_story_check(story_path):
             browser.close()
 
 
-def mobile_story_layout(audit, site):
-    """mobile story layout (stacked composition, no scrolly scaffolding)"""
-    try:
-        found = run_mobile_story_check(site.story.path)
-    except Exception as e:  # noqa: BLE001 - report as a failed check
-        audit.check('mobile story layout (stacked composition)', False, str(e)[:2000])
-        return
-    audit.check('mobile story: the takeover stays off at phone width', not found['scrolly'])
+def steps_exactly_once(found):
+    """Every step stands in the DOM exactly once (the doubling guard)."""
     names = [s['step'] for s in found['steps']]
+    return len(names) == len(set(names)) and len(names) > 0
+
+
+def mobile_story_layout(audit, site):
+    """mobile story layout (pinned charts with motion, stacked without)"""
+    try:
+        pinned = run_mobile_story_check(site.story.path)
+        stacked = run_mobile_story_check(site.story.path, reduced=True)
+    except Exception as e:  # noqa: BLE001 - report as a failed check
+        audit.check('mobile story layout', False, str(e)[:2000])
+        return
     audit.check(
-        'mobile story: every step appears exactly once',
-        len(names) == len(set(names)) and len(names) > 0,
-        f'{len(names)} steps, {len(set(names))} unique',
+        'mobile story: the pinned mode engages at phone width, not the desktop takeover',
+        pinned['mscrolly'] and not pinned['scrolly'],
     )
-    worst = max(found['steps'], key=lambda s: s['stepH'] - s['cardH'])
     audit.check(
-        'mobile story: no step is taller than its card plus slack',
+        'mobile story: every step appears exactly once (pinned)',
+        steps_exactly_once(pinned),
+        f'{len(pinned["steps"])} steps',
+    )
+    audit.check(
+        'mobile story: no two visible step cards overlap while scrolling (pinned)',
+        pinned['overlaps'] == 0,
+        f'{pinned["overlaps"]} overlapping pairs',
+    )
+    audit.check(
+        'mobile story: reduced motion keeps the stacked layout — no pin, no takeover',
+        not stacked['mscrolly'] and not stacked['scrolly'] and stacked['wafflePos'] == 'static',
+        f'mscrolly {stacked["mscrolly"]}, waffle position {stacked["wafflePos"]}',
+    )
+    audit.check(
+        'mobile story: every step appears exactly once (stacked)',
+        steps_exactly_once(stacked),
+        f'{len(stacked["steps"])} steps',
+    )
+    worst = max(stacked['steps'], key=lambda s: s['stepH'] - s['cardH'])
+    audit.check(
+        'mobile story: no step is taller than its card plus slack (stacked)',
         worst['stepH'] <= worst['cardH'] + 64,
         f'worst: {worst["step"]} step {worst["stepH"]}px vs card {worst["cardH"]}px',
     )
     audit.check(
-        'mobile story: no two visible step cards overlap while scrolling',
-        found['overlaps'] == 0,
-        f'{found["overlaps"]} overlapping pairs',
+        'mobile story: no two visible step cards overlap while scrolling (stacked)',
+        stacked['overlaps'] == 0,
+        f'{stacked["overlaps"]} overlapping pairs',
     )
 
 
 # The scrub: the waffle's party fill and flag overlay and the stacked
 # bars' reveals follow the scroll position — partial mid-step, exact
 # at the ends, exactly reversed on the way back — under the desktop
-# takeover (progress from the step boxes) and in the stacked phone
-# layout (progress from each beat section's transit) alike.
+# takeover and the pinned phone layout alike (both drive progress
+# from the step boxes). The phone probes additionally pin the pinned
+# layout itself: the chart's box stays under the top bar across a
+# scroll range, the beat's last step centred means the final state,
+# and past the beat the chart releases and scrolls away.
 SCRUB_PROBE_JS = r"""
 () => {
   const house = document.querySelector('.waffle-grid.house');
@@ -298,12 +331,65 @@ async () => {
   document.documentElement.style.scrollBehavior = 'auto';
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const probe = PROBE;
-  const out = {top: probe()};
-  const s = document.getElementById('beat-waffle');
-  const r = s.getBoundingClientRect();
-  window.scrollTo(0, r.bottom + window.scrollY + 4);
-  await sleep(400);
-  out.end = probe();
+  const box = sel => {
+    const el = document.querySelector(sel);
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    return {top: r.top, bottom: r.bottom};
+  };
+  const scrollStep = (id, frac) => {
+    const el = document.querySelector('.scrolly-step[data-step="' + id + '"]');
+    const r = el.getBoundingClientRect();
+    window.scrollTo(0, r.top + window.scrollY + r.height * frac - window.innerHeight * 0.5);
+  };
+  const out = {
+    top: probe(),
+    vh: window.innerHeight,
+    mscrolly: document.documentElement.classList.contains('mscrolly'),
+    topbar: box('.topbar'),
+  };
+  scrollStep('waffle_party', 0.25);
+  await sleep(350);
+  out.partyQuarter = probe();
+  scrollStep('waffle_party', 0.5);
+  await sleep(350);
+  out.partyCentre = {...probe(), pin: box('#beat-waffle .waffles')};
+  window.scrollBy(0, 300);
+  await sleep(350);
+  out.pinLater = box('#beat-waffle .waffles');
+  scrollStep('waffle_flag', 0.25);
+  await sleep(350);
+  out.flagQuarter = {
+    ...probe(),
+    pin: box('#beat-waffle .waffles'),
+    card: box('.scrolly-step[data-step="waffle_flag"] .card'),
+  };
+  scrollStep('waffle_flag', 0.5);
+  await sleep(350);
+  out.flagCentre = probe();
+  scrollStep('stacked_individual', 0.5);
+  await sleep(350);
+  out.indivCentre = {...probe(), pin: box('#beat-stacked .beat-pin')};
+  scrollStep('member', 0.5);
+  await sleep(350);
+  out.memberFirst = box('#beat-member .beat-pin');
+  scrollStep('member_zoom', 0.5);
+  await sleep(500);
+  out.memberLast = {
+    ...box('#beat-member .beat-pin'),
+    state: document.querySelector('#beat-member .beat-graphic').getAttribute('data-state'),
+  };
+  const ranked = document.getElementById('beat-ranked');
+  const rr = ranked.getBoundingClientRect();
+  window.scrollTo(0, rr.top + window.scrollY - 200);
+  await sleep(350);
+  out.release = {pin: box('#beat-waffle .waffles'), row: box('#beat-ranked .rank-row')};
+  window.scrollBy(0, 300);
+  await sleep(350);
+  out.releaseLater = box('#beat-waffle .waffles');
+  window.scrollTo(0, 0);
+  await sleep(350);
+  out.backTop = probe();
   return out;
 }
 """.replace('PROBE', SCRUB_PROBE_JS)
@@ -387,13 +473,82 @@ def story_scrub(audit, site):
         desktop['backTop']['pfill'] == 0 and desktop['backTop']['fon'] == 0,
         f'pfill {desktop["backTop"]["pfill"]}, fon {desktop["backTop"]["fon"]}',
     )
+    story_scrub_mobile(audit, mobile)
+
+
+def pin_in_view(pin, topbar, vh):
+    """A pinned chart's box sits fully in the viewport, its top at or
+    below the top bar's bottom edge (never tucked behind it)."""
+    return pin['top'] >= topbar['bottom'] - 1 and pin['bottom'] <= vh
+
+
+def mobile_segments_at_centre(mobile):
+    """The stacked segments at the last stacked step's centre: the
+    earlier phases complete (within the rendered-value tolerance) and
+    the last completes by the halfway remap."""
+    centre = mobile['indivCentre']
+    return centre['aipac'] >= 0.99 and centre['corp'] >= 0.99 and centre['rest'] >= 0.9
+
+
+def story_scrub_mobile(audit, m):
+    """story scrub (phone): the pinned charts complete in view"""
     audit.check(
-        'story scrub: the phone layout scrubs the waffle too',
-        mobile['top']['pfill'] == 0
-        and mobile['end']['pfill'] == mobile['end']['party']
-        and mobile['end']['fon'] == mobile['end']['flagged'],
-        f'top {mobile["top"]["pfill"]}, end {mobile["end"]["fon"]}'
-        f' of {mobile["end"]["flagged"]} flagged',
+        'story scrub (phone): the pinned mode is running and the waffle starts empty',
+        m['mscrolly'] and m['top']['pfill'] == 0,
+        f'mscrolly {m["mscrolly"]}, top {m["top"]["pfill"]}',
+    )
+    audit.check(
+        'story scrub (phone): the waffle pins under the top bar and stays pinned',
+        pin_in_view(m['partyCentre']['pin'], m['topbar'], m['vh'])
+        and abs(m['pinLater']['top'] - m['partyCentre']['pin']['top']) <= 2,
+        f'pin top {m["partyCentre"]["pin"]["top"]} then {m["pinLater"]["top"]}, '
+        f'top bar bottom {m["topbar"]["bottom"]}',
+    )
+    audit.check(
+        'story scrub (phone): the party sweep is partial at the quarter, complete at the centre',
+        0 < m['partyQuarter']['pfill'] < m['partyQuarter']['party']
+        and m['partyCentre']['pfill'] == m['partyCentre']['party'],
+        f'quarter {m["partyQuarter"]["pfill"]}, centre {m["partyCentre"]["pfill"]}'
+        f' of {m["partyCentre"]["party"]}',
+    )
+    audit.check(
+        "story scrub (phone): the flag overlay completes exactly at the flag step's centre",
+        m['flagCentre']['pfill'] == m['flagCentre']['party']
+        and m['flagCentre']['fon'] == m['flagCentre']['flagged'],
+        f'{m["flagCentre"]["fon"]} of {m["flagCentre"]["flagged"]} flagged',
+    )
+    card = m['flagQuarter']['card']
+    visible = min(card['bottom'], m['vh']) - max(card['top'], m['flagQuarter']['pin']['bottom'])
+    audit.check(
+        'story scrub (phone): the flag sweep plays while its card is readable below the pin',
+        0 < m['flagQuarter']['fon'] < m['flagQuarter']['flagged'] and visible >= 150,
+        f'fon {m["flagQuarter"]["fon"]} of {m["flagQuarter"]["flagged"]}, '
+        f'{visible:.0f}px of the card below the pin',
+    )
+    audit.check(
+        "story scrub (phone): the stacked segments complete at the last step's centre, bars pinned",
+        mobile_segments_at_centre(m) and pin_in_view(m['indivCentre']['pin'], m['topbar'], m['vh']),
+        f'aipac {m["indivCentre"]["aipac"]}, corp {m["indivCentre"]["corp"]}, '
+        f'rest {m["indivCentre"]["rest"]}',
+    )
+    audit.check(
+        'story scrub (phone): the member panel pins across its beat, ending on the zoom view',
+        abs(m['memberLast']['top'] - m['memberFirst']['top']) <= 2
+        and m['memberLast']['state'] == 'member_zoom',
+        f'pin top {m["memberFirst"]["top"]} then {m["memberLast"]["top"]}, '
+        f'state {m["memberLast"]["state"]}',
+    )
+    audit.check(
+        'story scrub (phone): past the beat the waffle releases and the next beat renders',
+        abs(m['releaseLater']['top'] - (m['release']['pin']['top'] - 300)) <= 3
+        and 0 <= m['release']['row']['top'] < m['vh'],
+        f'pin top {m["release"]["pin"]["top"]} then {m["releaseLater"]["top"]}, '
+        f'ranked row top {m["release"]["row"]["top"]}',
+    )
+    audit.check(
+        'story scrub (phone): scrolling back to the top reverses it exactly',
+        m['backTop']['pfill'] == 0 and m['backTop']['fon'] == 0,
+        f'pfill {m["backTop"]["pfill"]}, fon {m["backTop"]["fon"]}',
     )
 
 
