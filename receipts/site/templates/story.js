@@ -119,12 +119,15 @@ function scrubShown(progress, count){
   return Math.floor(clamp01(progress) * count);
 }
 
-/* A stacked segment's reveal runs over the first half of its step's
-   progress. The step's card is top-aligned, so its narration sits at
-   the viewport middle as the step activates and has left the middle
-   band by the halfway point; the segment completes by then, in sync
-   with the words, instead of finishing only as the next step takes
-   over. The ends are untouched: 0 before the step, 1 from halfway. */
+/* A reveal that completes by its step's halfway point. The step's
+   card is top-aligned, so its narration sits at the viewport middle
+   as the step activates and has left the middle band by the halfway
+   point; the reveal completes by then, in sync with the words,
+   instead of finishing only as the next step takes over. The stacked
+   segments use it in both layouts; on mobile the waffle's party and
+   flag sweeps use it too, because there the narration shares the
+   chart's column, sliding up beneath the pinned chart as the step
+   runs. The ends are untouched: 0 before the step, 1 from halfway. */
 function segmentProgress(stepP){
   return clamp01(stepP * 2);
 }
@@ -504,8 +507,13 @@ function storyProgressOf(id){
 
 function applyStoryProgress(){
   if(!storyScrub) return;
-  const partyP = storyProgressOf('waffle_party');
-  const flagP = storyProgressOf('waffle_flag');
+  /* On mobile the waffle sweeps run on the halfway remap (see
+     segmentProgress); on desktop the card sits beside the chart for
+     the step's whole transit, so the sweeps run its full length. */
+  const partyRaw = storyProgressOf('waffle_party');
+  const flagRaw = storyProgressOf('waffle_flag');
+  const partyP = storyScrub.mobile ? segmentProgress(partyRaw) : partyRaw;
+  const flagP = storyScrub.mobile ? segmentProgress(flagRaw) : flagRaw;
   const waffles = storyScrub.waffles;
   if(waffles){
     const base = flagP > 0 || partyP >= 1 ? '1' : '0';
@@ -553,7 +561,7 @@ function queueStoryProgress(){
   }
 }
 
-function initStoryScrub(){
+function initStoryScrub(mobile){
   const steps = {};
   document.querySelectorAll('.scrolly-step').forEach(el=>{
     const id = el.getAttribute('data-step');
@@ -562,7 +570,7 @@ function initStoryScrub(){
   const waffleGraphic = document.getElementById('waffle-graphic');
   const waffles = waffleGraphic ? waffleGraphic.querySelector('.waffles') : null;
   if(waffles) waffles.classList.add('scrubbing');
-  storyScrub = {steps, waffles, panels: collectWafflePanels(), bars: collectStackedBars()};
+  storyScrub = {mobile: !!mobile, steps, waffles, panels: collectWafflePanels(), bars: collectStackedBars()};
   if(typeof window !== 'undefined' && typeof window.addEventListener === 'function'){
     window.addEventListener('scroll', queueStoryProgress, {passive: true});
     window.addEventListener('resize', queueStoryProgress);
@@ -633,7 +641,7 @@ function initMobileScrolly(){
   measureMobilePins();
   setStoryStep('waffle_all');
   initStoryScrollCheck();
-  initStoryScrub();
+  initStoryScrub(true);
   enableStoryFades();
   initStepDriver(measureMobilePins);
   if(typeof document !== 'undefined' && document.fonts && document.fonts.ready){
@@ -816,7 +824,7 @@ function initStory(){
   document.documentElement.classList.add('scrolly');
   setStoryStep('waffle_all');
   initStoryScrollCheck();
-  initStoryScrub();
+  initStoryScrub(false);
   enableStoryFades();
   initStepDriver();
 }
