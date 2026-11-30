@@ -44,16 +44,17 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
-      - name: Cache the Chromium browser
+      - name: Cache the Playwright browsers
         uses: actions/cache@v4
         with:
           path: ~/.cache/ms-playwright
           # constraints.txt pins the Playwright version, so a pin bump
-          # busts the cache and downloads the matching browser.
-          key: ms-playwright-${{ runner.os }}-${{ hashFiles('constraints.txt') }}
+          # busts the cache and downloads the matching browsers. The
+          # browser list is in the key so adding one busts it too.
+          key: ms-playwright-${{ runner.os }}-chromium-webkit-${{ hashFiles('constraints.txt') }}
 
-      - name: Install Chromium for the site smoke test
-        run: python3 -m playwright install --with-deps chromium
+      - name: Install Chromium and WebKit for the site checks
+        run: python3 -m playwright install --with-deps chromium webkit
 
       - name: Lint and format
         run: |
@@ -106,6 +107,7 @@ jobs:
 
       - name: Verify static site
         # node --check on the page scripts (node is preinstalled), the
-        # smoke test in Chromium (installed above). Also re-runs the
+        # smoke test in Chromium (installed above), and with --webkit the
+        # phone story checks again in WebKit as an iPhone. Also re-runs the
         # generator and checks determinism apart from the timestamp.
-        run: python3 receipts/site/verify_site.py
+        run: python3 receipts/site/verify_site.py --webkit
