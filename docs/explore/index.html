@@ -152,6 +152,17 @@ h3{font-family:"Newsreader", Georgia, serif; font-size:22px; font-weight:600; ma
 /* Two columns on desktop: pinned graphic left, steps right. */
 .beat-grid{display:grid; grid-template-columns:1.15fr .85fr; gap:0 44px; align-items:start}
 .beat-graphic{position:sticky; top:104px; padding:18px 0 26px}
+/* Under the takeover the beats crossfade: a beat's graphic is
+   hidden until its first step activates, then it fades in while
+   the previous beat's graphic fades out and hides. The states
+   apply the moment the takeover starts; the transitions only join
+   once html.fades-on is set, after the first frames have painted,
+   so nothing animates on page load. The step cards keep their
+   instant, exactly-one-visible switch. */
+html.js.scrolly .beat-graphic{opacity:0; visibility:hidden}
+html.js.scrolly .beat.active .beat-graphic{opacity:1; visibility:visible}
+html.js.scrolly.fades-on .beat-graphic{transition:opacity .4s cubic-bezier(.4,0,.2,1), visibility 0s linear .4s}
+html.js.scrolly.fades-on .beat.active .beat-graphic{transition:opacity .4s cubic-bezier(.4,0,.2,1), visibility 0s}
 .graphic-title{font-family:"Newsreader", Georgia, serif; font-size:clamp(20px, 2.6vw, 26px); font-weight:600; line-height:1.2; margin:0 0 6px}
 .graphic-sub{font-size:14px; color:var(--ink-soft); margin:0 0 18px}
 .beat-steps{padding:6px 0 10px}
@@ -226,6 +237,18 @@ html.js.scrolly .scrolly-step.active .card{opacity:1}
 .waffles[data-state="2"] .waffle-grid i.flagged::after{opacity:1}
 .waffles[data-state="0"] .waffle-grid i.open,
 .waffles[data-state="1"] .waffle-grid i.open{background:transparent; box-shadow:inset 0 0 0 1px var(--hairline-strong)}
+/* While the scrub driver runs, the sweep is per dot: p-fill paints a
+   seat's party colour ahead of the state flip, f-on turns a flagged
+   seat black ahead of state 2. These rules outrank the data-state
+   rules they refine; the driver's base state is the last completed
+   phase, so at the ends of a sweep the picture is exactly the
+   data-state end state. */
+.waffles.scrubbing .waffle-grid i.d.p-fill{background:var(--dem-full)}
+.waffles.scrubbing .waffle-grid i.r.p-fill{background:var(--rep-full)}
+.waffles.scrubbing .waffle-grid i.i.p-fill,
+.waffles.scrubbing .waffle-grid i.o.p-fill{background:var(--ink-faint)}
+.waffles.scrubbing .waffle-grid i.flagged.f-on{background:var(--flagged-seat)}
+.waffles.scrubbing .waffle-grid i.flagged.f-on::after{opacity:1}
 
 /* ---------- legend dots ---------- */
 .legend{display:flex; gap:16px; flex-wrap:wrap; font-size:12.5px; color:var(--ink-soft); margin-top:16px}
@@ -296,6 +319,10 @@ html.js.scrolly .stacked[data-state="2"] .seg-aipac,
 html.js.scrolly .stacked[data-state="2"] .seg-aipac_direct,
 html.js.scrolly .stacked[data-state="2"] .seg-corp{transform:scaleX(1); opacity:1}
 html.js.scrolly .stacked[data-state="3"] .seg{transform:scaleX(1); opacity:1}
+/* While the scrub driver runs, the scroll itself is the segment
+   animation — a CSS transition on top would make each frame's value
+   lag behind the scroll and rubber-band. */
+.stacked.scrubbing .seg{transition:none}
 .stack-legend{list-style:none; margin:12px 0 0; padding:0; font-size:13.5px; color:var(--ink-soft)}
 .stack-legend li{margin-bottom:5px}
 .stack-legend b{color:var(--ink)}
@@ -317,6 +344,10 @@ html.js.scrolly .member-view{display:none}
 html.js.scrolly [data-state="member"] .member-view[data-view="member"],
 html.js.scrolly [data-state="member_trend"] .member-view[data-view="member_trend"],
 html.js.scrolly [data-state="member_zoom"] .member-view[data-view="member_zoom"]{display:block}
+/* The swap above is eased by story.js (the .fading class) once
+   fades are on: fade out, flip, fade in — never a hard pop. */
+html.js.scrolly.fades-on .member-view{transition:opacity .18s cubic-bezier(.4,0,.2,1)}
+html.js.scrolly .member-view.fading{opacity:0}
 
 /* ---------- district map ---------- */
 .district-map{width:100%; height:auto; display:block}
@@ -724,8 +755,8 @@ b.dot.uncalled{background:transparent;box-shadow:inset 0 0 0 1.5px var(--ink-fai
 <footer>
 <div class="wrap">
 <p class="foot-fresh">Data through Nov 03, 2026 — 2026 is partial. Full coverage dates in the methodology.</p>
-<details class="foot-coverage"><summary>Coverage end dates — 2026 is partial</summary><p>Data as of — committee money through Oct 14, 2026; individual / self-funding / topline through Oct 14, 2026; independent expenditures through Nov 03, 2026. 2026 is partial. Generated 2026-11-30 00:54 UTC.</p></details>
-<p>Data as of 2026-11-22. Source: FEC bulk filings (weball, pas2, committee master, independent-expenditure files) — see <a href="../methodology/">Methodology</a>. Dataset md5: <code>5ab50a18f7b4030246ae3a44314c0dee</code>. Generated 2026-11-30 00:54 UTC.</p>
+<details class="foot-coverage"><summary>Coverage end dates — 2026 is partial</summary><p>Data as of — committee money through Oct 14, 2026; individual / self-funding / topline through Oct 14, 2026; independent expenditures through Nov 03, 2026. 2026 is partial. Generated 2026-11-30 03:17 UTC.</p></details>
+<p>Data as of 2026-11-22. Source: FEC bulk filings (weball, pas2, committee master, independent-expenditure files) — see <a href="../methodology/">Methodology</a>. Dataset md5: <code>5ab50a18f7b4030246ae3a44314c0dee</code>. Generated 2026-11-30 03:17 UTC.</p>
 <p>Next cycle: 2028. The Receipts is a voter guide for 2028 — every figure traces to an FEC filing, and the method for every column is written down in the methodology.</p>
 </div>
 </footer>

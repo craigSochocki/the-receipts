@@ -239,3 +239,67 @@ test('reduced motion is checked in JS and transitions die in CSS', () => {
   assert.ok(m, 'missing reduced-motion media block');
   assert.match(m[1], /transition\s*:\s*none/);
 });
+
+test('waffle scrub: per-dot sweep rules outrank the data-state rules', () => {
+  assert.match(
+    rule('.waffles.scrubbing .waffle-grid i.d.p-fill'),
+    /background\s*:\s*var\(--dem-full\)/,
+  );
+  assert.match(
+    rule('.waffles.scrubbing .waffle-grid i.r.p-fill'),
+    /background\s*:\s*var\(--rep-full\)/,
+  );
+  assert.match(
+    rule('.waffles.scrubbing .waffle-grid i.flagged.f-on'),
+    /background\s*:\s*var\(--flagged-seat\)/,
+  );
+  assert.match(
+    rule('.waffles.scrubbing .waffle-grid i.flagged.f-on::after'),
+    /opacity\s*:\s*1/,
+  );
+  // The driver owns the waffle while it runs: setStoryStep's write
+  // is skipped, and progress is applied from the scroll listener.
+  assert.match(JS, /initStoryScrub/);
+  assert.match(JS, /applyStoryProgress/);
+});
+
+test('stacked scrub: segments follow the scroll, with no CSS transition on top', () => {
+  assert.match(rule('.stacked.scrubbing .seg'), /transition\s*:\s*none/);
+  // The segment phases are the data-state phases: AIPAC (both
+  // spellings), then corporate PACs, then the rest.
+  assert.match(JS, /seg-aipac_direct/);
+  assert.match(JS, /seg-udp_benefit/);
+});
+
+test('the stacked layout scrubs by section slices; reduced motion keeps final states', () => {
+  assert.match(JS, /initStackedScrub/);
+  assert.match(JS, /'slices'/);
+  // The reduced-motion branch still lands on applyFinalStates, and
+  // the narrow branch is only reached after it.
+  const reducedAt = JS.indexOf('if(storyReducedMotion())');
+  const narrowAt = JS.indexOf('if(storyNarrow())');
+  assert.ok(reducedAt !== -1 && narrowAt !== -1 && reducedAt < narrowAt);
+});
+
+test('beat graphics crossfade under the takeover, transitions gated on fades-on', () => {
+  assert.match(rule('html.js.scrolly .beat-graphic'), /opacity\s*:\s*0/);
+  assert.match(rule('html.js.scrolly .beat.active .beat-graphic'), /opacity\s*:\s*1/);
+  // The fade itself only exists once JS adds fades-on after the
+  // first frames, so the opening step never animates.
+  assert.match(
+    rule('html.js.scrolly.fades-on .beat-graphic'),
+    /transition\s*:\s*opacity \.4s/,
+  );
+  assert.match(JS, /fades-on/);
+  assert.match(JS, /enableStoryFades/);
+});
+
+test('member views fade through each other instead of display-popping', () => {
+  assert.match(rule('html.js.scrolly .member-view.fading'), /opacity\s*:\s*0/);
+  assert.match(
+    rule('html.js.scrolly.fades-on .member-view'),
+    /transition\s*:\s*opacity \.18s/,
+  );
+  assert.match(JS, /setMemberState/);
+  assert.match(JS, /memberFadeGen/);
+});

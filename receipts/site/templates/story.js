@@ -86,6 +86,52 @@ function storyStepFromScroll(){
   });
   return stepAtScroll(tops, mid);
 }
+
+/* ---- scroll progress: the scrub's pure geometry ----
+
+   Progress is a pure function of scroll position, so scrolling up
+   reverses it exactly and a jump lands on the same values a slow
+   scroll would: stepAtScroll stays the authority at step boundaries,
+   and these functions only say how far between two boundaries the
+   reader is. (Scrollama's onStepProgress is IntersectionObserver
+   callbacks — asynchronous, and it can skip values on a jump — so
+   the scrub derives progress from geometry instead.) */
+
+function clamp01(v){
+  return v < 0 ? 0 : v > 1 ? 1 : v;
+}
+
+/* The fraction of a step that has scrolled past the viewport middle:
+   0 until the step's top reaches the middle, 1 once its bottom does.
+   While a step is the current one (stepAtScroll), its progress runs
+   the full 0 -> 1, and it is exactly 1 when the next step takes over. */
+function stepProgress(top, height, mid){
+  if(!(height > 0)) return top <= mid ? 1 : 0;
+  return clamp01((mid - top) / height);
+}
+
+/* How many of `count` ordered items a progress fraction shows: the
+   first floor(p * count), so 0 shows none and 1 shows all. */
+function scrubShown(progress, count){
+  if(!(count > 0)) return 0;
+  return Math.floor(clamp01(progress) * count);
+}
+
+/* The fraction of a section's full transit through the viewport:
+   0 when its top reaches the viewport bottom, 1 when its bottom
+   leaves the viewport top. The stacked (mobile) layout has no step
+   takeover, so its scrub reads progress off the beat's section. */
+function sectionProgress(top, height, viewportH){
+  if(!(height + viewportH > 0)) return top <= 0 ? 1 : 0;
+  return clamp01((viewportH - top) / (height + viewportH));
+}
+
+/* One step's slice of its beat section's transit, in story order:
+   step i of n owns the i-th equal slice of the section's progress. */
+function sliceProgress(sectionP, index, count){
+  if(!(count > 0)) return 0;
+  return clamp01(sectionP * count - index);
+}
 /* Scrollama (and the IO fallback below) fire per step crossing; an
    instant jump — Home, End, a scrollbar drag — can cross several steps
    at once and leave the chart on a stale step. After scrolling settles,
@@ -312,6 +358,44 @@ const WAFFLE_TITLES = [
    'Nothing moves. Unflagged members keep their usual blue or red; the flagged members — the seats in the middle — turn black, each keeping a small dot of its own party’s colour in the centre, so the seat reads as flagged and its party still shows.'],
 ];
 
+/* Beat 4's views fade through each other instead of popping: the
+   current view fades out, the state flips, the new view fades in.
+   (The views are 220 / 254 / 437px tall, so a stacked crossfade
+   would pin the tallest view's height — and its dead space — into
+   the sticky graphic for the other two states.) A generation
+   counter keeps a fast scroll honest: only the last state's swap
+   runs. Without fades (the first frames) the state flips directly,
+   as before. */
+let memberFadeGen = 0;
+function setMemberState(graphic, state){
+  const current = graphic.getAttribute('data-state');
+  if(current === state){
+    memberFadeGen++;
+    graphic.querySelectorAll('.member-view.fading').forEach(v=>v.classList.remove('fading'));
+    return;
+  }
+  const root = document.documentElement;
+  const fades = root && root.classList && root.classList.contains('fades-on');
+  const oldView = current ? graphic.querySelector('.member-view[data-view="' + current + '"]') : null;
+  if(!fades || !oldView || typeof setTimeout !== 'function'){
+    graphic.setAttribute('data-state', state);
+    return;
+  }
+  const gen = ++memberFadeGen;
+  oldView.classList.add('fading');
+  setTimeout(()=>{
+    if(gen !== memberFadeGen) return;
+    graphic.setAttribute('data-state', state);
+    oldView.classList.remove('fading');
+    const newView = graphic.querySelector('.member-view[data-view="' + state + '"]');
+    if(newView){
+      newView.classList.add('fading');
+      void newView.offsetHeight;
+      newView.classList.remove('fading');
+    }
+  }, 200);
+}
+
 /* Set the picture for one step. Idempotent: the same step always
    produces the same picture, from above or below. */
 function setStoryStep(step){
@@ -329,26 +413,215 @@ function setStoryStep(step){
   const waffleGraphic = document.getElementById('waffle-graphic');
   if(waffleGraphic){
     const waffles = waffleGraphic.querySelector('.waffles');
-    if(waffles && states.waffle !== undefined) waffles.setAttribute('data-state', String(states.waffle));
+    if(waffles && states.waffle !== undefined && !storyScrub) waffles.setAttribute('data-state', String(states.waffle));
     if(states.waffle !== undefined){
-      const title = waffleGraphic.querySelector('.waffle-title');
-      const sub = waffleGraphic.querySelector('.waffle-sub');
+      const title = waffleGraphic.querySelector('#waffle-title');
+      const sub = waffleGraphic.querySelector('#waffle-sub');
       if(title) title.textContent = WAFFLE_TITLES[states.waffle][0];
       if(sub) sub.textContent = WAFFLE_TITLES[states.waffle][1];
     }
   }
-  if(states.stacked !== undefined){
+  if(states.stacked !== undefined && !storyScrub){
     document.querySelectorAll('.stacked').forEach(el=>{
       el.setAttribute('data-state', String(states.stacked));
     });
   }
   const memberGraphic = document.querySelector('#beat-member .beat-graphic');
-  if(memberGraphic && states.member) memberGraphic.setAttribute('data-state', states.member);
+  if(memberGraphic && states.member) setMemberState(memberGraphic, states.member);
   const label = document.getElementById('progress-label');
   if(label){
     const beat = STEP_BEATS[step];
     label.textContent = beat[0] ? beat[0] + ' / 6 — ' + beat[1] : beat[1];
   }
+  if(storyScrub) applyStoryProgress();
+}
+
+/* ---- the scrub driver ----
+
+   While the reader scrolls, the waffle's party fill and flagged
+   overlay and the stacked bars' segment reveals sweep with the
+   scroll instead of flipping at the step: progress comes from the
+   pure geometry above, applied from a
+   requestAnimationFrame-throttled passive scroll listener. The
+   driver owns the waffle's data-state while it runs — the base
+   state is the last completed phase and per-dot classes carry the
+   sweep — so setStoryStep skips its waffle write; the step titles
+   stay step-driven. At progress 0 and 1 the picture is exactly the
+   data-state 0 / 1 / 2 end states. */
+
+let storyScrub = null;
+
+function collectWafflePanels(){
+  const panels = [];
+  document.querySelectorAll('.waffle-grid').forEach(grid=>{
+    const dots = Array.from(grid.children);
+    panels.push({
+      party: dots.filter(d=>!d.classList.contains('open')),
+      flagged: dots.filter(d=>d.classList.contains('flagged')),
+      partyShown: -1,
+      flagShown: -1,
+    });
+  });
+  return panels;
+}
+
+/* The stacked bars' segments, grouped by the step that reveals them
+   — the same phases the data-state rules use: AIPAC first (both
+   spellings: the sources bars and the member split), then corporate
+   PACs, then the rest. */
+const SEG_PHASES = [
+  ['aipac', ['seg-aipac', 'seg-aipac_direct'], 'stacked_aipac'],
+  ['corp', ['seg-corp'], 'stacked_corp'],
+  ['rest', ['seg-individual', 'seg-udp_benefit'], 'stacked_individual'],
+];
+
+function collectStackedBars(){
+  const bars = [];
+  document.querySelectorAll('.stacked').forEach(bar=>{
+    bar.classList.add('scrubbing');
+    const phases = {aipac: [], corp: [], rest: []};
+    bar.querySelectorAll('.seg').forEach(seg=>{
+      for(const [phase, classes] of SEG_PHASES){
+        if(classes.some(c=>seg.classList.contains(c))){ phases[phase].push(seg); break; }
+      }
+    });
+    bars.push({phases, last: {aipac: -1, corp: -1, rest: -1}});
+  });
+  return bars;
+}
+
+/* Toggle a class on the dots between the old and new shown counts. */
+function sweepDots(dots, shown, prev, cls){
+  const from = prev < 0 ? 0 : prev;
+  const lo = Math.min(from, shown), hi = Math.max(from, shown);
+  for(let i = lo; i < hi; i++) dots[i].classList.toggle(cls, i < shown);
+}
+
+function storyProgressOf(id){
+  if(!storyScrub) return 0;
+  const viewportH = typeof window !== 'undefined' && window.innerHeight ? window.innerHeight : 800;
+  if(storyScrub.mode === 'slices'){
+    const slice = storyScrub.slices[id];
+    if(!slice || !slice.section.getBoundingClientRect) return 0;
+    const r = slice.section.getBoundingClientRect();
+    return sliceProgress(sectionProgress(r.top, r.height, viewportH), slice.index, slice.count);
+  }
+  const el = storyScrub.steps[id];
+  if(!el || !el.getBoundingClientRect) return 0;
+  const r = el.getBoundingClientRect();
+  return stepProgress(r.top, r.height, viewportH * 0.5);
+}
+
+function applyStoryProgress(){
+  if(!storyScrub) return;
+  const partyP = storyProgressOf('waffle_party');
+  const flagP = storyProgressOf('waffle_flag');
+  const waffles = storyScrub.waffles;
+  if(waffles){
+    const base = flagP > 0 || partyP >= 1 ? '1' : '0';
+    if(waffles.getAttribute('data-state') !== base) waffles.setAttribute('data-state', base);
+    storyScrub.panels.forEach(panel=>{
+      const shown = scrubShown(partyP, panel.party.length);
+      if(shown !== panel.partyShown){
+        sweepDots(panel.party, shown, panel.partyShown, 'p-fill');
+        panel.partyShown = shown;
+      }
+      const flagged = scrubShown(flagP, panel.flagged.length);
+      if(flagged !== panel.flagShown){
+        sweepDots(panel.flagged, flagged, panel.flagShown, 'f-on');
+        panel.flagShown = flagged;
+      }
+    });
+    /* In the stacked layout no step ever becomes current, so the
+       waffle's heading follows the furthest phase the scroll has
+       reached — the same words setStoryStep would have set. */
+    if(storyScrub.mode === 'slices'){
+      const idx = flagP > 0 ? 2 : partyP > 0 ? 1 : 0;
+      if(idx !== storyScrub.titleIdx){
+        storyScrub.titleIdx = idx;
+        const graphic = document.getElementById('waffle-graphic');
+        const title = graphic ? graphic.querySelector('#waffle-title') : null;
+        const sub = graphic ? graphic.querySelector('#waffle-sub') : null;
+        if(title) title.textContent = WAFFLE_TITLES[idx][0];
+        if(sub) sub.textContent = WAFFLE_TITLES[idx][1];
+      }
+    }
+  }
+  const segP = {
+    aipac: storyProgressOf('stacked_aipac'),
+    corp: storyProgressOf('stacked_corp'),
+    rest: storyProgressOf('stacked_individual'),
+  };
+  storyScrub.bars.forEach(bar=>{
+    SEG_PHASES.forEach(([phase])=>{
+      const v = segP[phase];
+      if(Math.abs(v - bar.last[phase]) < 0.002) return;
+      bar.last[phase] = v;
+      bar.phases[phase].forEach(seg=>{
+        seg.style.transform = 'scaleX(' + v + ')';
+        seg.style.opacity = String(v);
+      });
+    });
+  });
+}
+
+let storyProgressQueued = false;
+function queueStoryProgress(){
+  if(storyProgressQueued || !storyScrub) return;
+  storyProgressQueued = true;
+  const done = ()=>{ storyProgressQueued = false; applyStoryProgress(); };
+  if(typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function'){
+    window.requestAnimationFrame(done);
+  }else{
+    done();
+  }
+}
+
+function initStoryScrub(mode){
+  const steps = {};
+  document.querySelectorAll('.scrolly-step').forEach(el=>{
+    const id = el.getAttribute('data-step');
+    if(id) steps[id] = el;
+  });
+  /* In the stacked layout there are no step boxes to measure: each
+     driven step owns an equal slice of its beat section's transit
+     through the viewport, in story order. */
+  const slices = {};
+  if(mode === 'slices'){
+    const byBeat = {};
+    STORY_STEPS.forEach(id=>{
+      const st = STEP_STATES[id] || {};
+      if(st.waffle === undefined && st.stacked === undefined) return;
+      (byBeat[STEP_BEATS[id][0]] = byBeat[STEP_BEATS[id][0]] || []).push(id);
+    });
+    Object.values(byBeat).forEach(ids=>{
+      ids.forEach((id, index)=>{
+        const el = steps[id];
+        const section = el && el.closest ? el.closest('section') : null;
+        if(section) slices[id] = {section, index, count: ids.length};
+      });
+    });
+  }
+  const waffleGraphic = document.getElementById('waffle-graphic');
+  const waffles = waffleGraphic ? waffleGraphic.querySelector('.waffles') : null;
+  if(waffles) waffles.classList.add('scrubbing');
+  storyScrub = {mode, steps, slices, waffles, panels: collectWafflePanels(), bars: collectStackedBars()};
+  if(typeof window !== 'undefined' && typeof window.addEventListener === 'function'){
+    window.addEventListener('scroll', queueStoryProgress, {passive: true});
+    window.addEventListener('resize', queueStoryProgress);
+  }
+  applyStoryProgress();
+}
+
+/* The stacked layout (narrow screens) has no takeover: every card
+   and graphic stays in flow, in its final state — except the waffle
+   and the stacked bars, which scrub with the scroll (their slices
+   of each beat's section) instead of sitting at the final frame. */
+function initStackedScrub(){
+  document.querySelectorAll('.scrolly-step').forEach(el=>el.classList.add('active'));
+  document.querySelectorAll('.beat').forEach(el=>el.classList.add('active'));
+  document.querySelectorAll('#beat-member .beat-graphic').forEach(el=>el.setAttribute('data-state', 'member_zoom'));
+  initStoryScrub('slices');
 }
 
 /* Step heights in px from innerHeight, never vh. */
@@ -362,6 +635,19 @@ function setStepHeights(){
 function storyReducedMotion(){
   return typeof window !== 'undefined' && typeof window.matchMedia === 'function'
     && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+/* Turn the beat and member fade transitions on only after the
+   first frames have painted, so the opening step never animates. */
+function enableStoryFades(){
+  const root = typeof document !== 'undefined' ? document.documentElement : null;
+  if(!root || !root.classList) return;
+  const add = ()=>root.classList.add('fades-on');
+  if(typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function'){
+    window.requestAnimationFrame(()=>window.requestAnimationFrame(add));
+  }else if(typeof setTimeout === 'function'){
+    setTimeout(add, 50);
+  }
 }
 function storyNarrow(){
   return typeof window !== 'undefined' && typeof window.matchMedia === 'function'
@@ -391,8 +677,8 @@ function renderStory(){
   });
   const waffleGraphic = document.getElementById('waffle-graphic');
   if(waffleGraphic){
-    const title = waffleGraphic.querySelector('.waffle-title');
-    const sub = waffleGraphic.querySelector('.waffle-sub');
+    const title = waffleGraphic.querySelector('#waffle-title');
+    const sub = waffleGraphic.querySelector('#waffle-sub');
     if(title) title.textContent = WAFFLE_TITLES[2][0];
     if(sub) sub.textContent = WAFFLE_TITLES[2][1];
   }
@@ -494,13 +780,23 @@ function initStory(){
   setStepHeights();
   renderStory();
   initFindDistrict();
-  if(!storyScrolly()){
+  if(storyReducedMotion()){
+    applyFinalStates();
+    return;
+  }
+  if(storyNarrow()){
+    initStackedScrub();
+    return;
+  }
+  if(typeof IntersectionObserver === 'undefined'){
     applyFinalStates();
     return;
   }
   document.documentElement.classList.add('scrolly');
   setStoryStep('waffle_all');
   initStoryScrollCheck();
+  initStoryScrub('steps');
+  enableStoryFades();
   /* Scrollama is the step logic; plain IntersectionObserver is only the
      fallback when its script failed to load. Never both at once. */
   if(typeof scrollama !== 'undefined'){
