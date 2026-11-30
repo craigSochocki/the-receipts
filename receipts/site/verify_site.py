@@ -41,7 +41,7 @@ SECTIONS = [
 ]
 
 # Safari's engine, run only when asked: CI installs WebKit and passes
-# --webkit; a machine without it (the rebuild's own verify) skips them.
+# --webkit; a rebaseline's verify, local or the weekly refresh, skips them.
 WEBKIT_SECTIONS = [
     mobile_story_layout_webkit,
     story_scrub_webkit,
