@@ -9,6 +9,8 @@ from dbt.cli.main import dbtRunner
 
 from receipts.common.log import run
 from receipts.common.settings import settings
+from receipts.domain.weball_double_counts import FINANCIAL_FIELDS
+from receipts.fec.weball import CandidateSummary
 from receipts.square_one.corrected import API_CYCLES
 
 LAYERS = {
@@ -27,6 +29,9 @@ def money_vars():
             'current_cycle': cycles.current,
             'ie_cycles': list(cycles.ie),
             'udp_id': settings().committees.udp,
+            'weball_columns': {
+                field: CandidateSummary._fields.index(field) + 1 for field in FINANCIAL_FIELDS
+            },
         }
     )
 

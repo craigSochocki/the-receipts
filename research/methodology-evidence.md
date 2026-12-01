@@ -504,7 +504,7 @@ The points that matter for interpreting the numbers:
   `ORG_TP=C` in cm24 despite being labor-affiliated; it counts as corporate under the
   Q/N + C/W rule as written. Any reclassification is a methodology decision, not a data
   error.
-- **Self-funding / topline pull (`receipts/store/self_funding.py`, read from the store).** Reads the same 24 weball
+- **Self-funding / topline pull (`dbt/models/money/self_funding_*.sql`, read from the store).** Reads the same 24 weball
   files as the individual pull and emits one row per (candidate, cycle) with the flow
   columns, the two stock columns, and `coverage_end_date` (col 28). Career stocks take
   the latest cycle's value; a person with no weball rows at all has null stocks (not $0).

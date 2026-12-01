@@ -1,4 +1,4 @@
--- The candidate ID that carries a person's corrected AIPAC figure in each API cycle
+-- The candidate ID that carries a person's corrected figures (AIPAC, transfers) in each cycle
 -- (methodology §8 item 25): the §8 item 15 record's kept ID where one exists for the cycle,
 -- else the person's first ID (roster order) whose office in the latest API-cycle committee
 -- master matches their current chamber, else their last ID.
@@ -30,13 +30,13 @@ by_chamber as (
     from ids
     group by person_key
 ),
-api_cycles as (
-    select unnest([{{ var('api_cycles') | join(', ') }}]) as cycle
+career_cycles as (
+    select unnest([{{ var('career_cycles') | join(', ') }}]) as cycle
 )
-select tracked.person_key, api_cycles.cycle,
+select tracked.person_key, career_cycles.cycle,
     coalesce(recorded.kept_id, by_chamber.first_matching, by_chamber.last_id) as kept_id
 from tracked
-cross join api_cycles
+cross join career_cycles
 left join by_chamber using (person_key)
 left join {{ source('store', 'double_counts') }} as recorded
-    on recorded.person_key = tracked.person_key and recorded.cycle = api_cycles.cycle
+    on recorded.person_key = tracked.person_key and recorded.cycle = career_cycles.cycle

@@ -2,11 +2,11 @@
 with latest as (
     select person_key, cast(cycle as varchar) as cycle,
         sum(cash_on_hand) as cash_on_hand, sum(debts_owed_by) as debts_owed_by
-    from {{ source('gold', 'self_funding_per_cycle') }}
+    from {{ ref('self_funding_per_cycle') }}
     group by person_key, cycle
 )
 select people.person_key
-from {{ source('gold', 'self_funding_people') }} as people
+from {{ ref('self_funding_people') }} as people
 left join latest on latest.person_key = people.person_key
     and latest.cycle = people.cash_on_hand_cycle
 where people.fec_candidate_ids <> '' and (

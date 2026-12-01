@@ -52,7 +52,7 @@ python3 receipts/rebuild.py
 ```
 
 It runs the full pipeline in order — `build_roster` → `apply_fec_lookup`
-→ `build_store` → `run_history` → `models` (dbt) → `accepted_money` → `udp` → `self_funding` →
+→ `build_store` → `run_history` → `models` (dbt) → `accepted_money` → `udp` → `self_funding` (dbt) →
 `other_committees` → `all_ie` → `opposition` →
 `build_dataset` (merge → ranking → 2026, written once) → `primary_targets` →
 `verify_dataset` —
@@ -129,10 +129,11 @@ What each step does (each script documents its own rules in its header):
   pro-Israel PACs, with blank candidate IDs resolved by name, written to
   `gold.resolved_spending`; `dbt/models/money/udp_*.sql` sum UDP's support
   per person and write its notes.
-- `store/self_funding.py` — self-funding + topline from weball, read from the store
+- `dbt/models/money/self_funding_*.sql` — self-funding + topline from weball
   (candidate contributions/loans, loan repayments, debts owed by,
-  total receipts/disbursements, transfers, cash on hand);
-  writes `data/intermediate/self_funding_per_cycle.json` / `data/intermediate/self_funding.csv`.
+  total receipts/disbursements, transfers, cash on hand), per person per
+  cycle and career, with the corrected transfers from `gold.corrected_money`
+  carried on each person's kept candidate ID (`kept_ids.sql`).
 - `store/other_committees.py` — other-committee contributions, read from
   the store (party, leadership, labor, trade, membership, cooperative,
   unclassified + earmark breakouts); writes
