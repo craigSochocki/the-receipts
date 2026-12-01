@@ -206,7 +206,7 @@ The points that matter for interpreting the numbers:
   forwards individuals' earmarked contributions is overridden to `other_unclassified`,
   never corporate: the money comes from individuals. Adding an override is a methodology
   decision, never a data fix.
-- **Self-funding / topline (`receipts/store/self_funding.py`).** Reads the weball files and
+- **Self-funding / topline (`dbt/models/money/self_funding_*.sql`).** Reads the weball files and
   emits one row per (candidate, cycle) with the flow columns, the two stock columns and
   `coverage_end_date` (col 28). Career stocks take the latest cycle's value; a person with
   no weball rows at all has null stocks, not $0. The §8 item 15 extension is enforced in
