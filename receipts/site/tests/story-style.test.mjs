@@ -221,6 +221,13 @@ test('story cards stay visible without JS or scrolly: hiding is scoped under htm
   assert.match(rule('html.js.scrolly .scrolly-step.active .card'), /opacity\s*:\s*1/);
 });
 
+test('content clears a notch: safe-area insets pad the body sides and the sticky top bar', () => {
+  const body = rule('\nbody');
+  assert.match(body, /padding-left\s*:\s*env\(safe-area-inset-left/);
+  assert.match(body, /padding-right\s*:\s*env\(safe-area-inset-right/);
+  assert.match(rule('.topbar'), /padding-top\s*:\s*env\(safe-area-inset-top/);
+});
+
 test('step heights are px from innerHeight, never vh', () => {
   assert.match(rule('html.js.scrolly .scrolly-step'), /min-height\s*:\s*var\(--step-min/);
   assert.match(JS, /--step-min/);

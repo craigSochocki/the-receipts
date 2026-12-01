@@ -474,10 +474,50 @@ const SEG_PHASES = [
   ['rest', ['seg-individual', 'seg-udp_benefit'], 'stacked_individual'],
 ];
 
+/* The theme colour behind each segment class (style.css), so the
+   ghost follows the light and dark palettes. */
+const SEG_COLOR_VARS = {
+  'seg-aipac': '--dem-full', 'seg-aipac_direct': '--dem-full',
+  'seg-corp': '--rep-full', 'seg-individual': '--grey-dot', 'seg-udp_benefit': '--accent',
+};
+const GHOST_STRENGTH = 25;
+
+/* A faint picture of a bar's final mix, drawn behind its segments
+   while they scrub in, so a bar not yet revealed reads as the shape
+   to come rather than an empty box. `segs` are [colour var, width %]
+   in bar order. */
+function ghostGradient(segs){
+  let at = 0;
+  const stops = [];
+  segs.forEach(([colorVar, width])=>{
+    const end = Math.min(100, at + width);
+    const color = 'color-mix(in srgb, var(' + colorVar + ') ' + GHOST_STRENGTH + '%, transparent)';
+    stops.push(color + ' ' + at + '% ' + end + '%');
+    at = end;
+  });
+  return stops.length ? 'linear-gradient(to right, ' + stops.join(', ') + ')' : 'none';
+}
+
+function segColorVar(seg){
+  const cls = Object.keys(SEG_COLOR_VARS).find(c=>seg.classList.contains(c));
+  return cls ? SEG_COLOR_VARS[cls] : null;
+}
+
+function drawGhost(bar){
+  const segs = [];
+  bar.querySelectorAll('.seg').forEach(seg=>{
+    const colorVar = segColorVar(seg);
+    const width = parseFloat(seg.style.width);
+    if(colorVar && width > 0) segs.push([colorVar, width]);
+  });
+  bar.style.backgroundImage = ghostGradient(segs);
+}
+
 function collectStackedBars(){
   const bars = [];
   document.querySelectorAll('.stacked').forEach(bar=>{
     bar.classList.add('scrubbing');
+    drawGhost(bar);
     const phases = {aipac: [], corp: [], rest: []};
     bar.querySelectorAll('.seg').forEach(seg=>{
       for(const [phase, classes] of SEG_PHASES){
