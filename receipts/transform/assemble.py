@@ -69,7 +69,7 @@ PRO_ISRAEL = [
     'pro_israel_opp_credit_career',
 ]
 MONEY = (
-    ACCEPTED + ['udp_ie_support_career'] + list(SELF_FUNDING) + ['debts_owed_to_career']
+    ACCEPTED + ['udp_ie_support_career'] + list(SELF_FUNDING)
     + OTHER_COMMITTEES + ALL_IE + PRO_ISRAEL
 )  # fmt: skip
 RANKS = [
@@ -80,7 +80,7 @@ RANKS = [
 ]  # fmt: skip
 SELF_FUNDING_ENTRY = [
     'candidate_contributions', 'candidate_loans', 'loan_repayments', 'debts_owed_by',
-    'debts_owed_to', 'total_receipts', 'total_disbursements', 'cash_on_hand',
+    'total_receipts', 'total_disbursements', 'cash_on_hand',
     'transfers_from_auth', 'transfers_to_auth',
 ]  # fmt: skip
 
@@ -141,7 +141,6 @@ def self_funding_entries(entries) -> list[SelfFundingCycleEntry]:
             'candidate_loans': dollars(e['candidate_loans']),
             'loan_repayments': dollars(e['loan_repayments']),
             'debts_owed_by': dollars(e['debts_owed_by']),
-            'debts_owed_to': None,
             'total_receipts': dollars(e['total_receipts']),
             'total_disbursements': dollars(e['total_disbursements']),
             'cash_on_hand': dollars(e['cash_on_hand']),
@@ -242,7 +241,6 @@ def money_fields(key, gold) -> dict[str, float | None]:
         **{c: dollars(gold['accepted'][key][c]) for c in ACCEPTED},
         'udp_ie_support_career': dollars(gold['udp'][key]['udp_ie_support_career']),
         **{c: dollars(sf[source]) for c, source in SELF_FUNDING.items()},
-        'debts_owed_to_career': None,
         **{c: dollars(gold['committees'][key][c]) for c in OTHER_COMMITTEES},
         **{c: dollars(ie[c]) for c in ALL_IE},
         **{c: dollars(gold['pro_israel'][key][c]) for c in PRO_ISRAEL},

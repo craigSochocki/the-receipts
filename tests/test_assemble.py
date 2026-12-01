@@ -98,7 +98,7 @@ def test_money_arrives_in_cents_and_leaves_in_dollars():
     rec = record({'person_key': 'p', 'fec_candidate_ids': ['H1']}, gold(), dedup_notes={})
     assert rec['individual_contribution_total_career'] == 123.45
     assert rec['total_accepted_career'] == 370.35
-    assert rec['debts_owed_to_career'] is None
+    assert 'debts_owed_to_career' not in rec
     assert rec['per_cycle'][0]['corporate_pac'] == 5.0
     assert rec['rank_total_accepted'] == 7
 

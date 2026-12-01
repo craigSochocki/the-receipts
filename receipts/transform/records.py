@@ -41,7 +41,6 @@ class SelfFundingCycleEntry(TypedDict):
     candidate_loans: float | None
     loan_repayments: float | None
     debts_owed_by: float | None
-    debts_owed_to: None
     total_receipts: float | None
     total_disbursements: float | None
     cash_on_hand: float | None
