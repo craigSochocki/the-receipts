@@ -67,8 +67,6 @@ sources:
     description: Each money step's per-person results, in cents (receipts/store/gold.py).
     schema: gold
     tables:
-      - name: udp_people
-      - name: udp_per_cycle
       - name: self_funding_people
       - name: self_funding_per_cycle
       - name: other_committees_people
@@ -78,6 +76,11 @@ sources:
       - name: all_ie_top_committees
       - name: opposition_credits
       - name: opposition_opposed
+      - name: resolved_spending
+        description: >
+          Outside spending by UDP and the listed pro-Israel PACs, one row per filed row in
+          file order, with blank candidate IDs resolved by name where the name allows
+          (receipts/store/resolved_spending.py); resolved_via says how.
       - name: corrected_money
         description: >
           The square-one derivation's corrected figures per person and cycle, in cents

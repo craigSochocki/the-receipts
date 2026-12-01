@@ -151,3 +151,54 @@ unit_tests:
         - {person_key: C, fec_candidate_ids: H3, individual_contribution_total_career: 0, data_notes: 'FEC activity found; all totals zero'}
         - {person_key: D, fec_candidate_ids: H7, individual_contribution_total_career: 100, data_notes: 'duplicate roster entry: FEC ID shared with E | net-negative AIPAC total (voids exceed direct contributions)'}
         - {person_key: E, fec_candidate_ids: H7, individual_contribution_total_career: 0, data_notes: 'FEC activity found; all totals zero | duplicate roster entry: FEC ID shared with D'}
+
+  - name: udp_support_sums_by_cycle_and_id_and_never_adds_opposition
+    model: udp_per_cycle
+    overrides:
+      vars: {udp_id: C_UDP}
+    given:
+      - input: source('store', 'people')
+        rows:
+          - {person_key: L, full_name: L, roster_position: 0}
+      - input: source('store', 'person_candidate_ids')
+        rows:
+          - {person_key: L, candidate_id: H1, position: 0}
+      - input: source('gold', 'resolved_spending')
+        rows:
+          - {spender_id: C_UDP, candidate_id: H1, cycle: 2022, direction: S, cents: 10000, resolved_via: null}
+          - {spender_id: C_UDP, candidate_id: H1, cycle: 2024, direction: S, cents: 5000, resolved_via: roster}
+          - {spender_id: C_UDP, candidate_id: H1, cycle: 2024, direction: O, cents: 3000, resolved_via: null}
+          - {spender_id: C_OTHER, candidate_id: H1, cycle: 2024, direction: S, cents: 777, resolved_via: null}
+          - {spender_id: C_UDP, candidate_id: H9, cycle: 2024, direction: S, cents: 50000, resolved_via: null}
+    expect:
+      rows:
+        - {person_key: L, entry: 0, cycle: 2022, candidate_id: H1, udp_ie_support: 10000, attribution: null, attributed_cents: 0}
+        - {person_key: L, entry: 1, cycle: 2024, candidate_id: H1, udp_ie_support: 5000, attribution: 'name_state_district_office_match; cand_id blank in FEC file', attributed_cents: 5000}
+
+  - name: udp_notes_give_cycles_name_matches_two_ids_and_opposition
+    model: udp_people
+    overrides:
+      vars: {udp_id: C_UDP, current_cycle: 2026, ie_cycles: [2022, 2024, 2026]}
+    given:
+      - input: source('store', 'people')
+        rows:
+          - {person_key: L, full_name: L, roster_position: 0}
+          - {person_key: B, full_name: B, roster_position: 1}
+          - {person_key: N, full_name: N, roster_position: 2}
+      - input: source('store', 'person_candidate_ids')
+        rows:
+          - {person_key: L, candidate_id: H1, position: 0}
+          - {person_key: B, candidate_id: H2, position: 0}
+          - {person_key: B, candidate_id: S2, position: 1}
+      - input: ref('udp_per_cycle')
+        rows:
+          - {person_key: L, entry: 0, cycle: 2022, candidate_id: H1, udp_ie_support: 1000000, attribution: null, attributed_cents: 0}
+          - {person_key: L, entry: 1, cycle: 2024, candidate_id: H1, udp_ie_support: 5000, attribution: x, attributed_cents: 5000}
+      - input: source('gold', 'resolved_spending')
+        rows:
+          - {spender_id: C_UDP, candidate_id: H1, cycle: 2024, direction: O, cents: 3000}
+    expect:
+      rows:
+        - {person_key: L, fec_candidate_ids: H1, udp_ie_support_career: 1005000, data_notes: 'UDP support by cycle (2026 partial) — 2022: $10,000.00; 2024: $50.00. Includes $50.00 of 2024 support identified by candidate name/state/district; the FEC file left cand_id blank for those rows. UDP also spent $30.00 opposing this person (excluded from support total).'}
+        - {person_key: B, fec_candidate_ids: H2;S2, udp_ie_support_career: 0, data_notes: 'No UDP support spending found in 2022/2024/2026 IE files. Summed across 2 candidate IDs.'}
+        - {person_key: N, fec_candidate_ids: '', udp_ie_support_career: 0, data_notes: 'No FEC candidate ID on file; not searchable in IE data.'}

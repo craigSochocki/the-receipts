@@ -17,17 +17,24 @@ LAYERS = {
 }
 
 
-def cycle_vars():
-    """The cycles the money models need, from config and the API correction's span."""
+def money_vars():
+    """What the money models need from config, and the API correction's span."""
+    cycles = settings().cycles
     return json.dumps(
-        {'career_cycles': list(settings().cycles.career), 'api_cycles': list(API_CYCLES)}
+        {
+            'career_cycles': list(cycles.career),
+            'api_cycles': list(API_CYCLES),
+            'current_cycle': cycles.current,
+            'ie_cycles': list(cycles.ie),
+            'udp_id': settings().committees.udp,
+        }
     )
 
 
 def build(layer):
     os.environ['RECEIPTS_STORE'] = str(settings().paths.store)
     project = str(settings().root / 'dbt')
-    args = ['build', '--project-dir', project, '--profiles-dir', project, '--vars', cycle_vars()]
+    args = ['build', '--project-dir', project, '--profiles-dir', project, '--vars', money_vars()]
     try:
         result = dbtRunner().invoke([*args, *LAYERS[layer]])
     finally:

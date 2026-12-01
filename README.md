@@ -125,8 +125,10 @@ What each step does (each script documents its own rules in its header):
   corrected AIPAC figures from `gold.corrected_money` carried on each
   person's kept candidate ID; unit tests for each rule sit in
   `dbt/models/money/money.yml`.
-- `store/udp.py` — UDP independent-expenditure support, read from the store; also writes the
-  per-cycle breakdown `data/intermediate/money_udp_per_cycle.json`.
+- `store/resolved_spending.py` — outside spending by UDP and the listed
+  pro-Israel PACs, with blank candidate IDs resolved by name, written to
+  `gold.resolved_spending`; `dbt/models/money/udp_*.sql` sum UDP's support
+  per person and write its notes.
 - `store/self_funding.py` — self-funding + topline from weball, read from the store
   (candidate contributions/loans, loan repayments, debts owed by,
   total receipts/disbursements, transfers, cash on hand);
