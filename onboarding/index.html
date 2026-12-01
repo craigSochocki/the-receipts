@@ -313,8 +313,8 @@ receipts.validate.run_history        <span class="c"># did a file shrink or go s
 receipts.store.models silver         <span class="c"># dbt models + tests on silver</span>
 receipts.square_one.derive          <span class="c"># corrected figures, from the API re-derivation</span>
 receipts.store.resolved_spending     <span class="c"># UDP + pro-Israel spending, blank IDs resolved</span>
-receipts.store.other_committees      <span class="c"># other-committee checks + diagnostics</span>
-receipts.store.all_ie                <span class="c"># outside-spending checks + report</span>
+receipts.store.other_committees      <span class="c"># other-committee diagnostics</span>
+receipts.store.all_ie                <span class="c"># outside-spending filter report</span>
 receipts.store.models marts          <span class="c"># dbt marts + tests on gold</span>
 receipts.transform.build_dataset     <span class="c"># write the 664-row JSON + CSV</span>
 receipts.transform.primary_targets   <span class="c"># the next cycle's primary-target list</span>
@@ -499,11 +499,10 @@ Money.parse(<span class="s">'5000'</span>)   <span class="c"># -&gt; Money(cents
   </figure>
   <div class="col" style="display:grid;gap:.7rem">
     <p><b>Baseline pins (4)</b> are the heart of it. Every figure that new FEC data could move is stored once, in <code>data/source/baseline.json</code>. Code compares against it like this:</p>
-<pre><span class="c"># receipts/store/all_ie.py</span>
-<span class="k">def</span> pin_dollars(key, observed):
-    recorded = expected(key, observed)
-    <span class="k">if</span> abs(observed - recorded) &gt;= 0.005:
-        <span class="k">raise</span> SystemExit(<span class="s">f'all-IE {key} is {observed:,.2f}; the baseline says {recorded:,.2f}'</span>)</pre>
+<pre><span class="c"># receipts/validate/audit.py</span>
+<span class="k">def</span> pin(self, label, key, observed):
+    want = baseline_figure(key, observed)
+    self.check(<span class="s">f'{label} [{key}]'</span>, observed == want, <span class="s">f'got {observed!r}, baseline {want!r}'</span>)</pre>
     <p>New FEC data is accepted only through a <b>rebaseline</b>. A weekly workflow freezes the latest files, records every figure, and opens a pull request showing each figure that moved, old next to new. A person reviews and merges it. Nothing new reaches the dataset without that review.</p>
   </div>
   <div class="callout trap col"><b>Common trap: making the check pass</b><p>When a check fails, the number is telling you something. Never adjust a figure, a pin or a test to match. Find out whether the code, the data or the method is wrong, and report it.</p></div>

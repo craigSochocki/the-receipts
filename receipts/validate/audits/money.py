@@ -99,6 +99,7 @@ def all_ie(audit, dataset):
         ).fetchall()
     for cycle, cents in roster_ie_totals:
         audit.pin(f'all-IE roster total {cycle}', f'all_ie_cycle_totals.{cycle}', cents / 100)
+    current_cycle_spending(audit)
     nodir = round(
         sum(
             r['all_ie_total_career'] - r['all_ie_support_career'] - r['all_ie_oppose_career']
@@ -127,6 +128,30 @@ def all_ie(audit, dataset):
     elsayed = next(r for r in dataset.with_known_money if 'El-Sayed' in r['full_name'])
     for col in ('all_ie_support_career', 'all_ie_oppose_career'):
         audit.pin(f'El-Sayed {col}', f'spot.elsayed.{col}', elsayed[col])
+
+
+TOP_SPENDERS_PINNED = 5
+
+
+def current_cycle_spending(audit):
+    """The current cycle's roster-targeted split and its five largest spenders."""
+    cycle = settings().cycles.current
+    with connect() as db:
+        split = db.execute(
+            'SELECT senate, house, support, oppose FROM all_ie_roster_spending WHERE cycle = ?',
+            [cycle],
+        ).fetchone()
+        top = db.execute(
+            "SELECT rank, committee_id, total FROM all_ie_top_spenders WHERE scope = 'roster' "
+            'AND cycle = ? AND rank <= ? ORDER BY rank',
+            [cycle, TOP_SPENDERS_PINNED],
+        ).fetchall()
+    for field, cents in zip(('senate', 'house', 'support', 'oppose'), split, strict=True):
+        audit.pin(f'all-IE roster {field} {cycle}', f'all_ie_roster_{cycle}.{field}', cents / 100)
+    for rank, committee_id, cents in top:
+        key = f'all_ie_top_spenders_{cycle}.{rank}'
+        audit.pin(f'all-IE top spender {rank} {cycle}', f'{key}.committee_id', committee_id)
+        audit.pin(f'all-IE top spender {rank} total {cycle}', f'{key}.total', cents / 100)
 
 
 PRO_ISRAEL = ('pro_israel_pac', 'pro_israel_ie_support', 'pro_israel_opp_credit')

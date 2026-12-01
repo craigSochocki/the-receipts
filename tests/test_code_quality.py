@@ -35,7 +35,6 @@ COMPLEXITY_DEBT = {
     'square_one/variants.py:combine_jfc': 12,
     'store/all_ie_report.py:bogus_examples': 11,
     'store/all_ie_report.py:file_exclusions': 18,
-    'store/all_ie_report.py:roster_career_totals': 17,
     'transform/assemble.py:data_notes': 11,
     'transform/build_roster.py:RosterBuilder.note_successors': 13,
     'transform/build_roster.py:senate_class': 14,
