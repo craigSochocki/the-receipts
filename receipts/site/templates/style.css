@@ -449,24 +449,13 @@ html.js.scrolly .member-view.fading{opacity:0}
   html.js.mscrolly .scrolly-step.active{opacity:1}
   html.js.mscrolly .scrolly-step .card{opacity:0}
   html.js.mscrolly .scrolly-step.active .card{opacity:1}
-  /* The active card draws over the pinned chart, never under it, so
-     its words are never clipped. A card that fits holds still at its
-     resting place (--card-top, from story.js) for its whole step; the
-     negative margin (--card-overhang) lets it hold until the step
-     hands over at the viewport middle, so the next card takes its
-     place without a gap. A card too tall to rest scrolls through,
-     still on top. */
-  html.js.mscrolly #beat-waffle .card,
-  html.js.mscrolly #beat-stacked .card,
-  html.js.mscrolly #beat-member .card{
-    position:relative; max-width:none; align-self:stretch;
-    background:var(--paper); padding-bottom:12px;
-  }
-  html.js.mscrolly .scrolly-step.active .card{z-index:25}
-  html.js.mscrolly #beat-waffle .card.resting,
-  html.js.mscrolly #beat-stacked .card.resting,
-  html.js.mscrolly #beat-member .card.resting{
-    position:sticky; top:var(--card-top); margin-bottom:calc(-1 * var(--card-overhang, 0px));
+  /* Cards scroll under the pinned chart; a short fade below the
+     chart lets their lines dissolve into its edge instead of being
+     cut mid-line. */
+  html.js.mscrolly #beat-waffle .waffles::after,
+  html.js.mscrolly .beat-pin::after{
+    content:""; position:absolute; left:0; right:0; top:100%; height:28px;
+    background:linear-gradient(var(--paper), transparent); pointer-events:none;
   }
   /* The member views take turns inside the pinned panel, with the
      same fade-through swap as the desktop takeover. */
