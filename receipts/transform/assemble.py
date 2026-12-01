@@ -291,7 +291,7 @@ def read_gold():
         return {
             'tracked': [r['person_key'] for r in rows(db, 'SELECT person_key FROM tracked_people ORDER BY roster_position')],
             'accepted': keyed(db, 'accepted_money_people'),
-            'udp': keyed(db, 'gold.udp_people'),
+            'udp': keyed(db, 'udp_people'),
             'self_funding': keyed(db, 'gold.self_funding_people'),
             'committees': keyed(db, 'gold.other_committees_people'),
             'all_ie': keyed(db, 'gold.all_ie_people'),
@@ -300,7 +300,7 @@ def read_gold():
             'money': keyed(db, 'person_money'),
             'ranks': keyed(db, 'person_ranks'),
             'accepted_cycles': grouped(db, 'accepted_money_per_cycle'),
-            'udp_cycles': grouped(db, 'gold.udp_per_cycle'),
+            'udp_cycles': grouped(db, 'udp_per_cycle'),
             'self_funding_cycles': grouped(db, 'gold.self_funding_per_cycle'),
             'committee_cycles': grouped(db, 'gold.other_committees_per_cycle'),
             'top_committees': grouped(db, 'gold.all_ie_top_committees'),
