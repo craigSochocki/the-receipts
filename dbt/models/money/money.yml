@@ -47,6 +47,10 @@ models:
     columns:
       - name: person_key
         data_tests: [unique, not_null]
+  - name: all_ie_roster_spending
+    description: Counted outside spending per IE cycle on roster candidate IDs, by direction and office.
+  - name: all_ie_top_spenders
+    description: The ten largest outside spenders per IE cycle, roster-targeted and overall.
   - name: all_ie_top_committees
     description: Each roster person's five largest outside spenders.
   - name: spending_races
@@ -594,3 +598,51 @@ unit_tests:
       rows:
         - {spender_id: U, cycle: 2024, district: '16', election_type: P, backed: [H1, H2], oppose_total: 925}
         - {spender_id: U, cycle: 2024, district: '16', election_type: G, backed: [], oppose_total: 300}
+
+  - name: roster_spending_splits_by_the_office_on_each_row_and_skips_off_roster_money
+    description: >
+      Only spending on a roster candidate ID counts; support and oppose are summed apart and a
+      blank direction counts in the total only; the Senate/House split follows each row's
+      office.
+    model: all_ie_roster_spending
+    given:
+      - input: source('store', 'people')
+        rows:
+          - {person_key: P, full_name: P, roster_position: 0}
+      - input: source('store', 'person_candidate_ids')
+        rows:
+          - {person_key: P, candidate_id: H1, position: 0}
+          - {person_key: P, candidate_id: S1, position: 1}
+      - input: ref('all_ie_rows')
+        rows:
+          - {position: 1, spender_id: C1, candidate_id: H1, cycle: 2024, direction: S, cents: 10000, office: H}
+          - {position: 2, spender_id: C1, candidate_id: H8OFF, cycle: 2024, direction: S, cents: 90000, office: H}
+          - {position: 3, spender_id: C2, candidate_id: S1, cycle: 2024, direction: O, cents: 4000, office: S}
+          - {position: 4, spender_id: C3, candidate_id: H1, cycle: 2024, direction: '', cents: 500, office: ''}
+    expect:
+      rows:
+        - {cycle: 2024, support: 10000, oppose: 4000, total: 14500, senate: 4000, house: 10000, other_or_blank_office: 500}
+
+  - name: top_spenders_rank_by_support_plus_oppose_per_scope
+    description: >
+      Spenders rank by support + oppose, ties in file order; the roster scope counts only
+      spending on a roster candidate ID; a committee keeps the name on its last row.
+    model: all_ie_top_spenders
+    given:
+      - input: source('store', 'people')
+        rows:
+          - {person_key: P, full_name: P, roster_position: 0}
+      - input: source('store', 'person_candidate_ids')
+        rows:
+          - {person_key: P, candidate_id: H1, position: 0}
+      - input: ref('all_ie_rows')
+        rows:
+          - {position: 1, spender_id: C1, spender_name: Old Name, candidate_id: H1, cycle: 2024, direction: S, cents: 100}
+          - {position: 2, spender_id: C2, spender_name: Two, candidate_id: H1, cycle: 2024, direction: O, cents: 100}
+          - {position: 3, spender_id: C1, spender_name: New Name, candidate_id: H8OFF, cycle: 2024, direction: S, cents: 900}
+    expect:
+      rows:
+        - {scope: all, cycle: 2024, rank: 1, committee_id: C1, committee_name: New Name, total: 1000}
+        - {scope: all, cycle: 2024, rank: 2, committee_id: C2, committee_name: Two, total: 100}
+        - {scope: roster, cycle: 2024, rank: 1, committee_id: C1, committee_name: Old Name, total: 100}
+        - {scope: roster, cycle: 2024, rank: 2, committee_id: C2, committee_name: Two, total: 100}

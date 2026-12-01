@@ -98,8 +98,7 @@ freshness:
   # candidate it targeted, roster or not) and attributes rows to roster
   # people by candidate_id. The list is chosen by hand: the biggest
   # roster-targeted IE spenders of the cycle when it was set
-  # (data/intermediate/all_ie_per_cycle.json ->
-  # per_cycle_summaries.<cycle>.top_committees_roster_targeted), plus
+  # (the dbt model all_ie_top_spenders, scope 'roster'), plus
   # UDP by design, as AIPAC-affiliated. No script reads the notes; the
   # figures behind the choice are in research/methodology-evidence.md.
   f24_committee_sweep:

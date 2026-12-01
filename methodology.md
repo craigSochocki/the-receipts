@@ -219,7 +219,7 @@ The points that matter for interpreting the numbers:
   inside unclassified, never dropped, and are flagged in `data_notes` wherever nonzero.
   The step reconciles each person against weball col 26; residuals it cannot explain are
   recorded, never forced (§8 items 17–18).
-- **All independent expenditures (`dbt/models/money/all_ie_*.sql`; checks and report in
+- **All independent expenditures (`dbt/models/money/all_ie_*.sql`; the filter report in
   `receipts/store/all_ie.py`; exact cents).** The same IE
   files as the UDP pull, every registered committee. Dedup key (`spe_id`, `tran_id`):
   `tran_id` alone is unsound because different spenders reuse transaction IDs. The filter
@@ -227,9 +227,10 @@ The points that matter for interpreting the numbers:
   bogus filings in the IE files; the excluded amounts per bucket are reported in
   `data/intermediate/all_ie_per_cycle.json`. The row-sum of the total column exceeds
   support + oppose by exactly the blank-direction rows, which count in the total only. The
-  step reproduces the UDP pull's cycle totals exactly, and pins the current cycle's
-  roster-targeted Senate / House and support / oppose split and the top 5 roster-targeted
-  spenders (committee IDs and totals) in `baseline.json`; any change stops the build.
+  dataset audits pin the current cycle's roster-targeted Senate / House and support /
+  oppose split (`all_ie_roster_spending`) and the top 5 roster-targeted spenders
+  (`all_ie_top_spenders`, committee IDs and totals) in `baseline.json`; any change fails
+  the build.
 - **Collapse validation.** Where two roster rows are one person (§7), every per-cycle file
   must carry identical values for both keys, or the build fails. Roster-total sums over
   the pull files count such a person twice; the merged dataset rows do not.

@@ -45,15 +45,6 @@ def tally(rows):
     return {'rows': len(rows), 'amount': dollars(total(rows))}
 
 
-def by_direction(rows):
-    rows = list(rows)
-    return (
-        dollars(total(x for x in rows if x.direction == 'S')),
-        dollars(total(x for x in rows if x.direction == 'O')),
-        dollars(total(rows)),
-    )
-
-
 class Roster:
     def __init__(self, people):
         self.people = people
@@ -61,7 +52,3 @@ class Roster:
         for p in people:
             for candidate_id in p.get('fec_candidate_ids') or []:
                 self.person_of.setdefault(candidate_id, p['person_key'])
-
-    @staticmethod
-    def ids(person):
-        return list(dict.fromkeys(person.get('fec_candidate_ids') or []))

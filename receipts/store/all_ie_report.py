@@ -10,7 +10,6 @@ from receipts.store.ie_rows import (
     NOT_IDENTIFIED,
     REPLACED,
     UNREGISTERED,
-    Roster,
     dollars,
     tally,
     total,
@@ -128,47 +127,6 @@ def bogus_examples(kept):
     return examples
 
 
-def roster_career_totals(roster, per_person, totals):
-    """Roster totals with a candidate ID shared by two entries counted once."""
-    sharing = defaultdict(set)
-    for p in roster.people:
-        for candidate_id in Roster.ids(p):
-            sharing[candidate_id].add(p['person_key'])
-    names = {p['person_key']: p['full_name'] for p in roster.people}
-    shared, overcount = [], [0, 0, 0]
-    for candidate_id, person_keys in sorted(sharing.items()):
-        if len(person_keys) < 2:
-            continue
-        amounts = totals.of({candidate_id}, set(settings().cycles.ie))
-        extra = len(person_keys) - 1
-        overcount = [o + extra * a for o, a in zip(overcount, amounts, strict=True)]
-        shared.append(
-            {
-                'candidate_id': candidate_id,
-                'person_keys': sorted(person_keys),
-                'full_names': sorted({names[k] for k in person_keys}),
-                'shared_id_career_total': dollars(amounts[2]),
-                'overcounted_in_row_sums': dollars(extra * amounts[2]),
-            }
-        )
-    found = [v for v in per_person.values() if v]
-    row_sums = [sum(v[field] for v in found) for field in ('support', 'oppose', 'total')]
-    return {
-        'support': dollars(row_sums[0]),
-        'oppose': dollars(row_sums[1]),
-        'total': dollars(row_sums[2]),
-        'n_persons_with_spending': sum(1 for v in found if v['total'] != 0),
-        'n_persons_unknown_no_fec_id': sum(1 for v in per_person.values() if v is None),
-        'duplicate_roster_entries': shared,
-        'distinct_person_totals': {
-            field: dollars(row_sum - over)
-            for field, row_sum, over in zip(
-                ('support', 'oppose', 'total'), row_sums, overcount, strict=True
-            )
-        },
-    }
-
-
 def meta():
     return {
         'script': 'receipts/store/all_ie.py',
@@ -227,7 +185,7 @@ def blank_attribution_by_cycle(included, kept, roster):
     return diagnostic, collisions
 
 
-def write_report(spending, roster, kept, exclusions, blank_diagnostic, collisions):
+def write_report(kept, exclusions, blank_diagnostic, collisions):
     cycles = settings().cycles.ie
     write_json(
         settings().paths.intermediate / 'all_ie_per_cycle.json',
@@ -245,11 +203,6 @@ def write_report(spending, roster, kept, exclusions, blank_diagnostic, collision
             'exclusions_by_cycle': {str(c): exclusions[c] for c in cycles},
             'blank_attribution_diagnostic': {str(c): blank_diagnostic[c] for c in cycles},
             'name_index_collisions': collisions,
-            'per_cycle_summaries': {str(c): spending.summaries[c] for c in cycles},
-            'per_candidate_per_cycle': spending.by_candidate,
             'bogus_examples': bogus_examples(kept),
-            'roster_career_totals': roster_career_totals(
-                roster, spending.per_person, spending.totals
-            ),
         },
     )
