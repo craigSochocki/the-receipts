@@ -139,8 +139,12 @@ def test_party_breakdown_sums_to_incoming_totals():
     rows = party_breakdown(people, 'balanced')
     incoming = [p for p in people if p['in_120th'] == 'yes']
     assert sum(r['members'] for r in rows) == len(incoming)
-    assert sum(r['total_accepted'] for r in rows) == round(
-        sum(explore_data.dollars(p['total_accepted_career']) for p in incoming), 2
+
+    def cents(amount):
+        return round(amount * 100)
+
+    assert cents(sum(r['total_accepted'] for r in rows)) == cents(
+        sum(explore_data.dollars(p['total_accepted_career']) for p in incoming)
     )
 
 

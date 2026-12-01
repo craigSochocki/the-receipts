@@ -23,6 +23,9 @@ testpaths = ["tests"]
 
 [tool.coverage.run]
 source = ["receipts"]
+# Python 3.12+ monitoring hooks: the same line coverage, without the
+# tracer slowing the suite.
+core = "sysmon"
 
 [tool.coverage.report]
 # A floor that only goes up: raise it as tests are added.
