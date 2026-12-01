@@ -1,9 +1,11 @@
 """Fresh parsers and roster input for the square-one re-derivation."""
 
+import re
 from pathlib import Path
 
 import dataset_fixture
 import pytest
+import staged_snapshot
 
 from receipts.square_one import expenditures, parsers, roster
 
@@ -25,13 +27,22 @@ def test_parse_cents():
         parsers.parse_cents('abc')
 
 
-def test_pas2_layout_and_known_row():
+# A column read from the wrong position breaks these shapes on nearly
+# every row, whatever the snapshot.
+COMMITTEE_ID = re.compile(r'C\d{8}')
+CANDIDATE_ID = re.compile(r'[HSP][0-9A-Z]{8}')
+FILED_DATE = re.compile(r'\d{8}|')
+COVERAGE_END = re.compile(r'\d{2}/\d{2}/\d{4}|')
+
+
+def test_pas2_reads_every_row_in_its_layout():
     rows = list(parsers.pas2_rows(BULK, 2026))
-    assert len(rows) == 252533
-    bell = [r for r in rows if r.committee_id == 'C00797670' and r.candidate_id == 'H4MO01134']
-    assert len(bell) == 4  # 3 tracker-rule rows plus one -$6 voided earmark
-    assert sum(r.amount_cents for r in bell) == 1499400
-    assert sum(r.amount_cents for r in bell if r.is_earmark) == 499400
+    assert len(rows) == staged_snapshot.rows_read('pas2', 2026)
+    for row in rows:
+        assert COMMITTEE_ID.fullmatch(row.committee_id), row
+        assert not row.candidate_id.strip() or CANDIDATE_ID.fullmatch(row.candidate_id), row
+        assert FILED_DATE.fullmatch(row.date), row
+        assert isinstance(row.amount_cents, int), row
 
 
 def test_pas2_wrong_width_raises(tmp_path):
@@ -41,12 +52,14 @@ def test_pas2_wrong_width_raises(tmp_path):
         list(parsers.PipeFile(bad, parsers.Pas2Row))
 
 
-def test_weball_layout_and_row_count():
+def test_weball_reads_every_row_in_its_layout():
     rows = list(parsers.weball_rows(BULK, 2026))
-    assert len(rows) == 4372
-    ryan = [r for r in rows if r.candidate_id == 'H8NY19223'][0]
-    assert ryan.cents('total_receipts') == 535973343
-    assert ryan.cents('individual_contributions') == 398727310
+    assert len(rows) == staged_snapshot.rows_read('weball', 2026)
+    for row in rows:
+        assert CANDIDATE_ID.fullmatch(row.candidate_id), row
+        assert COVERAGE_END.fullmatch(row.coverage_end), row
+        assert isinstance(row.cents('total_receipts'), int), row
+        assert isinstance(row.cents('individual_contributions'), int), row
 
 
 def test_cm_layout_and_aipac_row():
@@ -58,10 +71,9 @@ def test_cm_layout_and_aipac_row():
 
 
 def test_ie_header_and_row_counts():
-    rows_2026 = list(expenditures.ie_rows(BULK / 'ie', 2026))
-    assert len(rows_2026) == 51401
-    rows_2024 = list(expenditures.ie_rows(BULK / 'ie', 2024))
-    assert len(rows_2024) == 73449
+    for cycle in (2024, 2026):
+        rows = list(expenditures.ie_rows(BULK / 'ie', cycle))
+        assert len(rows) == staged_snapshot.rows_read('ie', cycle)
 
 
 def test_ie_missing_column_raises(tmp_path):

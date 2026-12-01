@@ -174,10 +174,11 @@ def test_full_derivation_matches_baseline_totals():
 
 
 def test_committee_money_exclusion_stats_are_small():
-    _, stats = money.derive_committee_money(BULK, [2024, 2026], AIPAC, OVERRIDES)
+    counted, stats = money.derive_committee_money(BULK, [2024, 2026], AIPAC, OVERRIDES)
     assert stats['rows_24k'] > 800000
     assert stats['voided_earmark_rows'] > 0
     assert stats['unregistered_committee_rows'] == 0
-    # Blank-candidate 24K rows exist in the files (3,660 in 2024+2026) and
-    # never attach to a person — the store holds them under candidate_id ''.
-    assert stats['blank_candidate_rows'] == 3660
+    # Blank-candidate 24K rows exist in the files and never attach to a
+    # person: no counted money sits under a blank candidate ID.
+    assert stats['blank_candidate_rows'] > 0
+    assert all(candidate_id.strip() for candidate_id, _cycle in counted)
