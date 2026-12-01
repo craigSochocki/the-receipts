@@ -294,7 +294,7 @@ def read_gold():
             'udp': keyed(db, 'udp_people'),
             'self_funding': keyed(db, 'self_funding_people'),
             'committees': keyed(db, 'other_committees_people'),
-            'all_ie': keyed(db, 'gold.all_ie_people'),
+            'all_ie': keyed(db, 'all_ie_people'),
             'pro_israel': keyed(db, 'gold.pro_israel_people'),
             'pro_israel_cycles': grouped(db, 'gold.pro_israel_per_cycle'),
             'money': keyed(db, 'person_money'),
@@ -303,8 +303,8 @@ def read_gold():
             'udp_cycles': grouped(db, 'udp_per_cycle'),
             'self_funding_cycles': grouped(db, 'self_funding_per_cycle'),
             'committee_cycles': grouped(db, 'other_committees_per_cycle'),
-            'top_committees': grouped(db, 'gold.all_ie_top_committees'),
-            'all_ie_by_candidate': rows(db, 'SELECT * FROM gold.all_ie_per_candidate_cycle'),
+            'top_committees': grouped(db, 'all_ie_top_committees'),
+            'all_ie_by_candidate': rows(db, 'SELECT * FROM all_ie_per_candidate_cycle'),
         }  # fmt: skip
 
 

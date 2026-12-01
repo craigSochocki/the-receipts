@@ -98,7 +98,7 @@ def all_ie(audit, dataset):
     """(l) all-IE roster totals, the blank-direction gap, and top committees."""
     with connect() as db:
         roster_ie_totals = db.execute(
-            'SELECT cycle, sum(all_ie_total) FROM gold.all_ie_per_candidate_cycle '
+            'SELECT cycle, sum(all_ie_total) FROM all_ie_per_candidate_cycle '
             'WHERE is_roster GROUP BY cycle ORDER BY cycle'
         ).fetchall()
     for cycle, cents in roster_ie_totals:
