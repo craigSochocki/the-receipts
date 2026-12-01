@@ -20,7 +20,6 @@ from receipts.store import (
     all_ie,
     build_store,
     models,
-    opposition,
     other_committees,
     resolved_spending,
 )
@@ -50,7 +49,6 @@ STEPS = [
     Step('receipts.store.resolved_spending', resolved_spending.main),
     Step('receipts.store.other_committees', other_committees.main),
     Step('receipts.store.all_ie', all_ie.main),
-    Step('receipts.store.opposition', opposition.main),
     Step('receipts.store.models marts', lambda: models.build('marts')),
     Step('receipts.transform.build_dataset', build_dataset.main),
     Step('receipts.transform.primary_targets', primary_targets.main),

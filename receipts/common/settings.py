@@ -82,7 +82,6 @@ class Paths:
     run_history: Path
     roster_facts: Path
     primary_targets: Path
-    opposition_computed: Path
 
 
 @dataclass(frozen=True)

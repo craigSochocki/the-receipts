@@ -70,7 +70,7 @@ def opposition_detail(audit, site):
     page = site.explore
     opp_expected = build_opp_payload()
     audit.check(
-        'embedded opposition detail matches opposition-computed.json',
+        'embedded opposition detail matches opposition_credits',
         values_equal(page.opposition, opp_expected, 'opp'),
         f'{len(page.opposition)} persons, {sum(len(v) for v in page.opposition.values())} race-phases',
     )

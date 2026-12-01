@@ -547,8 +547,9 @@ conservative — it credits opposition only where the beneficiary is unambiguous
 
 **Credit outside the tracker.** When the backed candidate is not on the roster, the
 credit is computed but appears in no row. Opposition spending in a phase with no unique
-backed candidate is credited to no one. Both buckets are reported in
-`data/intermediate/opposition-computed.json`.
+backed candidate is credited to no one. Both buckets are kept in the store: off-roster
+credit in `opposition_credits` (credited to `__nonroster__<candidate ID>`), uncredited
+races in `opposition_uncredited`.
 
 **Method notes.** Source: the staged IE files, UDP rows, same dedup rule as the support
 pull. Blank-`cand_id` support rows are resolved by name index, then roster match, then —
@@ -556,10 +557,9 @@ for support rows only — a name-based identity where no FEC ID exists anywhere,
 make a non-roster candidate the sole backed candidate in a phase. Blank-`cand_id` oppose
 rows need no resolution: the oppose total is summed per race from the
 office/state/district columns, and the opposed person's name is in the row. Computation:
-`dbt/models/money/spending_credits.sql` (report and checks in
-`receipts/store/opposition.py`). Reconciliation: its deduped support + oppose totals must
-match the UDP pull in every cycle, and its support totals must reproduce
-`udp_ie_support_career` for every person.
+`dbt/models/money/spending_races.sql` and `spending_credits.sql`. Reconciliation: the
+credit and `udp_ie_support_career` read the same resolved rows (`gold.resolved_spending`),
+whose UDP support + oppose total in every cycle is pinned against the baseline.
 
 ---
 
