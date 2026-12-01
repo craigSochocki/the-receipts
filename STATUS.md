@@ -564,6 +564,19 @@
 
 ## Open questions
 
+- Phone story narration — OPEN Dec 1, 2026. On a phone a step activates
+  when its card's top crosses mid-screen, which is still behind the
+  pinned chart, so in beats 1, 3 and 4 the active card is mostly hidden
+  under the chart (a fade softens the edge). Holding the card still
+  (PR #90) fixed that but froze the screen and stuttered on Craig's
+  iPhone, and was removed. Next: on phones, activate each pinned beat's
+  steps at a line just below its chart and size the steps to the room
+  there; the phone scrub checks in `receipts/site/checks/runtime.py`
+  assume mid-screen activation and move with it. Confirm with an iPhone
+  screen recording. Also open: the `waffle_flag` card is too long to read
+  beside the chart on a phone, and the top bar takes about a fifth of a
+  phone screen.
+
 - Method follow-ups moved out of `methodology.md` on Nov 23, 2026, when it
   became figure-free (evidence in `research/methodology-evidence.md`):
   - FEC API rate-limit raise to 120 calls/min (7,200/hour), requested from
