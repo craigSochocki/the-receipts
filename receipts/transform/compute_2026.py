@@ -31,7 +31,7 @@ BUCKETS = [c.value for c in OTHER_COMMITTEE_CLASSES]
 CANDIDACIES = 'SELECT DISTINCT candidate_id, cycle, election_year FROM candidacies'
 HEADLINE = ('clean', 'dirty', 'tier_balanced', 'tier_lenient')
 CREDITS = (
-    'SELECT cycle, credited_to, SUM(credit) FROM gold.opposition_credits '
+    'SELECT cycle, credited_to, SUM(credit) FROM opposition_credits '
     "WHERE credited_to NOT LIKE '__nonroster__%' GROUP BY cycle, credited_to"
 )
 MONEY_LISTS = ('per_cycle', 'udp_per_cycle', 'self_funding_per_cycle',

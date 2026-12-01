@@ -79,7 +79,7 @@ def opposition_credit(cycle=None):
     """Dollars of opposition credit per roster person, summed over phases (and cycles)."""
     with connect() as db:
         credits = db.execute(
-            'SELECT credited_to, sum(credit) FROM gold.opposition_credits '
+            'SELECT credited_to, sum(credit) FROM opposition_credits '
             "WHERE credited_to NOT LIKE '__nonroster__%' AND (? IS NULL OR cycle = ?) "
             'GROUP BY credited_to',
             [cycle, cycle],

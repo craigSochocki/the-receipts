@@ -1,5 +1,11 @@
 #!/usr/bin/env python3
-"""UDP opposition credit; UDP's expenditure dates are blank, so the phase is the election type."""
+"""UDP opposition credit checks and the opposition report.
+
+The credit itself is in dbt (dbt/models/money/spending_credits.sql and opposition_*.sql); this
+step re-derives it for data/intermediate/opposition_computed.json, with the races it could not
+credit, and checks UDP's support against the published dataset. UDP's expenditure dates are
+blank, so the phase is the election type.
+"""
 
 import csv
 from collections import Counter, defaultdict
@@ -8,7 +14,6 @@ from receipts.common.baseline import expected
 from receipts.common.files import write_json
 from receipts.common.log import log, run
 from receipts.common.settings import load_roster, settings
-from receipts.store.gold import write_gold
 from receipts.store.read import connect
 from receipts.store.udp_rows import UdpRows
 
@@ -164,8 +169,6 @@ def main():
         expected(f'udp_prior_cycle_totals.{cycle}', dollars(udp.cycle_total(cycle)))
     person_keys = person_of(roster)
     by_person, nonroster, credited, uncredited = credits(races_of(udp.rows), person_keys)
-    write_gold('opposition_credits', credit_rows(credited), {'credit'})
-    write_gold('opposition_opposed', opposed_rows(credited), {'amount'})
     mismatches = support_mismatches(udp.rows, person_keys, published_support())
     write_json(
         settings().paths.opposition_computed,

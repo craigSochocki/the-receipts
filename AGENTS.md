@@ -100,7 +100,7 @@ the-receipts/
 │   ├── store/                 # silver tables (DuckDB, every FEC candidate and
 │   │                          # committee) and the scripts that read them:
 │   │                          # other_committees.py, all_ie.py,
-│   │   │                          # resolved_spending.py, opposition.py, pro_israel.py;
+│   │   │                          # resolved_spending.py, opposition.py;
 │   │                          # models.py runs dbt
 │   ├── fec/                   # one typed reader per FEC bulk file
 │   │                          # (weball, cm, pas2, independent expenditures)

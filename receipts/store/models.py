@@ -14,6 +14,7 @@ from receipts.domain.weball_double_counts import FINANCIAL_FIELDS
 from receipts.fec.weball import CandidateSummary
 from receipts.square_one.corrected import API_CYCLES
 from receipts.store.other_committees import LAMB_CANDIDATE, LAMB_CYCLE
+from receipts.store.resolved_spending import listed_committees
 
 LAYERS = {
     'silver': [
@@ -38,6 +39,7 @@ def money_vars():
             'current_cycle': cycles.current,
             'ie_cycles': list(cycles.ie),
             'udp_id': settings().committees.udp,
+            'pro_israel_committees': listed_committees(),
             'other_committee_classes': [c.value for c in OTHER_COMMITTEE_CLASSES],
             'reconciliation_case': {'candidate_id': LAMB_CANDIDATE, 'cycle': LAMB_CYCLE},
             'coverage_end': {

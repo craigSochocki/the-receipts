@@ -557,7 +557,8 @@ for support rows only — a name-based identity where no FEC ID exists anywhere,
 make a non-roster candidate the sole backed candidate in a phase. Blank-`cand_id` oppose
 rows need no resolution: the oppose total is summed per race from the
 office/state/district columns, and the opposed person's name is in the row. Computation:
-`receipts/store/opposition.py`. Reconciliation: its deduped support + oppose totals must
+`dbt/models/money/spending_credits.sql` (report and checks in
+`receipts/store/opposition.py`). Reconciliation: its deduped support + oppose totals must
 match the UDP pull in every cycle, and its support totals must reproduce
 `udp_ie_support_career` for every person.
 

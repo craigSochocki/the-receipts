@@ -53,9 +53,9 @@ python3 receipts/rebuild.py
 
 It runs the full pipeline in order — `build_roster` → `apply_fec_lookup`
 → `build_store` → `run_history` → `models` silver (dbt) → `square_one.derive` →
-`resolved_spending` → `other_committees` and `all_ie` (checks and reports) →
-`pro_israel` → `opposition` → `models` marts (dbt: accepted, UDP, self-funding,
-other-committee and all-IE money, then the marts) →
+`resolved_spending` → `other_committees`, `all_ie` and `opposition` (checks and
+reports) → `models` marts (dbt: accepted, UDP, self-funding, other-committee,
+all-IE, opposition and pro-Israel money, then the marts) →
 `build_dataset` (merge → ranking → 2026, written once) → `primary_targets` →
 `verify_dataset` —
 and backs the current dataset up to
@@ -148,8 +148,13 @@ What each step does (each script documents its own rules in its header):
 - `store/all_ie.py` — pins the current cycle's roster split and top
   spenders against the baseline and writes the outside-spending report,
   `data/intermediate/all_ie_per_cycle.json`.
-- `store/opposition.py` — UDP opposition credit, read from the store (exactly-one-backed
-  rule); runs before the merge so its sanity check reads the current
+- `dbt/models/money/spending_credits.sql` — opposition credit under the
+  exactly-one-backed rule for UDP and each listed pro-Israel PAC;
+  `opposition_*.sql` hold UDP's, `pro_israel_*.sql` the pro-Israel PACs'
+  direct, supporting and credited money per person.
+- `store/opposition.py` — re-derives UDP's credit for
+  `data/intermediate/opposition_computed.json` (with the races it could not
+  credit); runs before the merge so its sanity check reads the current
   dataset.
 - `assemble.py` — the base dataset rows from the store: roster fields, the
   gold tables' money and notes, and the dbt marts' career totals and twelve
