@@ -214,12 +214,12 @@ def build_opp_payload():
     race = 'cycle, office, state, district, election_type, credited_to'
     with connect() as db:
         credits = db.execute(
-            f'SELECT {race}, credit FROM gold.opposition_credits '
+            f'SELECT {race}, credit FROM opposition_credits '
             "WHERE credited_to NOT LIKE '__nonroster__%'"
         ).fetchall()
         opposed = defaultdict(list)
         for *key, name, cents in db.execute(
-            f'SELECT {race}, opposed_name, amount FROM gold.opposition_opposed ORDER BY position'
+            f'SELECT {race}, opposed_name, amount FROM opposition_opposed ORDER BY position'
         ).fetchall():
             opposed[tuple(key)].append([name, cents / 100])
     out = {}

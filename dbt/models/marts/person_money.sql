@@ -2,7 +2,7 @@
 -- there is nothing to search, so every amount is unknown rather than zero.
 with credits as (
     select credited_to as person_key, sum(credit) as credit
-    from {{ source('gold', 'opposition_credits') }}
+    from {{ ref('opposition_credits') }}
     group by credited_to
 ),
 money as (

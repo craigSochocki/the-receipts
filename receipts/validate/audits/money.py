@@ -181,7 +181,7 @@ def opposition(audit, dataset):
         if r['udp_ie_total_benefit_career'] != round(r['udp_ie_support_career'] + credit, 2):
             mism += 1
     audit.check(
-        'opposition career columns recompute from gold.opposition_credits',
+        'opposition career columns recompute from opposition_credits',
         mism == 0,
         f'{mism} mismatches',
     )

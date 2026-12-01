@@ -6,12 +6,19 @@ which stays in Python; the money models in dbt/models/money/ sum and
 describe these rows.
 """
 
+import csv
+
 from receipts.common.baseline import expected
 from receipts.common.log import log, run
 from receipts.common.settings import load_roster, settings
 from receipts.store.gold import write_gold
-from receipts.store.pro_israel import listed_committees
 from receipts.store.udp_rows import UdpRows
+
+
+def listed_committees():
+    """The pro-Israel PACs on the published list (data/source/pro_israel_pacs.csv)."""
+    with open(settings().paths.pro_israel_pacs, newline='') as f:
+        return sorted({row['committee_id'] for row in csv.DictReader(f)})
 
 
 def spenders():

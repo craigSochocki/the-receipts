@@ -49,6 +49,19 @@ models:
         data_tests: [unique, not_null]
   - name: all_ie_top_committees
     description: Each roster person's five largest outside spenders.
+  - name: spending_credits
+    description: Opposition credit per spender and race under the UDP race rule.
+  - name: opposition_credits
+    description: UDP's opposition credit per credited race.
+  - name: opposition_opposed
+    description: Who UDP spent against in each credited race.
+  - name: pro_israel_per_cycle
+    description: Each roster person's money from the listed pro-Israel PACs, cycle by cycle.
+  - name: pro_israel_people
+    description: Each roster person's career money from the listed pro-Israel PACs.
+    columns:
+      - name: person_key
+        data_tests: [unique, not_null]
 
 unit_tests:
   - name: kept_id_prefers_the_record_then_the_chamber_in_the_committee_master
@@ -480,3 +493,75 @@ unit_tests:
         - {person_key: P, entry: 2, committee_id: C4, committee_name: C4, support: 400, oppose: 0, total: 400, rows: 1}
         - {person_key: P, entry: 3, committee_id: C5, committee_name: C5, support: 400, oppose: 0, total: 400, rows: 1}
         - {person_key: P, entry: 4, committee_id: C3, committee_name: C3, support: 300, oppose: 0, total: 300, rows: 1}
+
+  - name: opposition_credits_the_one_backed_candidate_less_spending_against_them
+    description: >
+      A race with exactly one backed candidate credits its opposition to them, less anything
+      spent against them by ID or, on a row with no ID, by name; a race with two backed
+      candidates credits no one; an ID off the roster is marked so; each phase stands alone.
+    model: spending_credits
+    given:
+      - input: source('gold', 'resolved_spending')
+        rows:
+          - {spender_id: U, row_order: 0, candidate_id: H1, candidate_name: 'BACKED, B', cycle: 2024, direction: S, cents: 100, office: H, office_state: NY, office_district: '16', election_type: P}
+          - {spender_id: U, row_order: 1, candidate_id: H1, candidate_name: 'BACKED, B', cycle: 2024, direction: O, cents: 50, office: H, office_state: NY, office_district: '16', election_type: P}
+          - {spender_id: U, row_order: 2, candidate_id: '', candidate_name: 'Backed, B', cycle: 2024, direction: O, cents: 25, office: H, office_state: NY, office_district: '16', election_type: P}
+          - {spender_id: U, row_order: 3, candidate_id: H9, candidate_name: 'RIVAL, R', cycle: 2024, direction: O, cents: 900, office: H, office_state: NY, office_district: '16', election_type: P}
+          - {spender_id: U, row_order: 4, candidate_id: H9, candidate_name: 'RIVAL, R', cycle: 2024, direction: O, cents: 300, office: H, office_state: NY, office_district: '16', election_type: G}
+          - {spender_id: U, row_order: 5, candidate_id: H2, candidate_name: 'TWO, A', cycle: 2024, direction: S, cents: 100, office: H, office_state: NY, office_district: '17', election_type: P}
+          - {spender_id: U, row_order: 6, candidate_id: H3, candidate_name: 'TWO, B', cycle: 2024, direction: S, cents: 100, office: H, office_state: NY, office_district: '17', election_type: P}
+          - {spender_id: U, row_order: 7, candidate_id: H8, candidate_name: 'RIVAL, Q', cycle: 2024, direction: O, cents: 700, office: H, office_state: NY, office_district: '17', election_type: P}
+          - {spender_id: U, row_order: 8, candidate_id: H4, candidate_name: 'OFF, O', cycle: 2024, direction: S, cents: 100, office: H, office_state: NY, office_district: '18', election_type: P}
+          - {spender_id: U, row_order: 9, candidate_id: H7, candidate_name: 'RIVAL, S', cycle: 2024, direction: O, cents: 400, office: H, office_state: NY, office_district: '18', election_type: P}
+      - input: source('store', 'people')
+        rows:
+          - {person_key: P1, full_name: P1, roster_position: 0}
+      - input: source('store', 'person_candidate_ids')
+        rows:
+          - {person_key: P1, candidate_id: H1, position: 0}
+    expect:
+      rows:
+        - {spender_id: U, cycle: 2024, district: '16', election_type: P, credited_to: P1, backed_name: 'BACKED, B', credit: 900}
+        - {spender_id: U, cycle: 2024, district: '18', election_type: P, credited_to: __nonroster__H4, backed_name: 'OFF, O', credit: 400}
+
+  - name: pro_israel_sums_own_ids_by_cycle_and_takes_the_corrected_direct_figure
+    description: >
+      Direct money, supporting outside spending and opposition credit sum over the person's
+      own IDs by cycle; in an API cycle the corrected direct figure replaces pas2 and can add a
+      cycle; a person with no FEC ID has unknown money.
+    model: pro_israel_per_cycle
+    overrides:
+      vars: {pro_israel_committees: [C1, C2], api_cycles: [2022, 2024, 2026]}
+    given:
+      - input: source('store', 'people')
+        rows:
+          - {person_key: P, full_name: P, roster_position: 0}
+          - {person_key: Q, full_name: Q, roster_position: 1}
+      - input: source('store', 'person_candidate_ids')
+        rows:
+          - {person_key: P, candidate_id: H1, position: 0}
+          - {person_key: P, candidate_id: S1, position: 1}
+      - input: ref('counted_committee_money')
+        rows:
+          - {candidate_id: H1, cycle: 2022, committee_id: C1, amount_cents: 500}
+          - {candidate_id: H1, cycle: 2020, committee_id: C2, amount_cents: 70}
+          - {candidate_id: H9, cycle: 2020, committee_id: C1, amount_cents: 7}
+          - {candidate_id: H1, cycle: 2020, committee_id: X9, amount_cents: 1000}
+      - input: source('gold', 'resolved_spending')
+        rows:
+          - {spender_id: C2, candidate_id: S1, cycle: 2024, direction: S, cents: 900}
+          - {spender_id: C2, candidate_id: S1, cycle: 2024, direction: O, cents: 5}
+      - input: ref('spending_credits')
+        rows:
+          - {spender_id: C1, cycle: 2024, person_key: P, credit: 40}
+          - {spender_id: U, cycle: 2024, person_key: P, credit: 99}
+      - input: source('gold', 'corrected_money')
+        rows:
+          - {person_key: P, cycle: 2022, pro_israel_cents: 9624746}
+          - {person_key: P, cycle: 2026, pro_israel_cents: 123456}
+    expect:
+      rows:
+        - {person_key: P, entry: 0, cycle: 2020, pro_israel_pac: 70, pro_israel_ie_support: 0, pro_israel_opp_credit: 0}
+        - {person_key: P, entry: 1, cycle: 2022, pro_israel_pac: 9624746, pro_israel_ie_support: 0, pro_israel_opp_credit: 0}
+        - {person_key: P, entry: 2, cycle: 2024, pro_israel_pac: 0, pro_israel_ie_support: 900, pro_israel_opp_credit: 40}
+        - {person_key: P, entry: 3, cycle: 2026, pro_israel_pac: 123456, pro_israel_ie_support: 0, pro_israel_opp_credit: 0}
