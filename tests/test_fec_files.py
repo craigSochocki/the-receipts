@@ -1,9 +1,10 @@
 import pytest
 
 from receipts.domain.money import Money
-from receipts.fec.bulk_file import BulkFile, LayoutChanged
+from receipts.fec.bulk_file import BulkFile, LayoutChanged, parse_cents
 from receipts.fec.committee_contributions import CommitteeContribution
 from receipts.fec.committees import Committee
+from receipts.fec.independent_expenditures import ExpenditureFile
 
 
 def contribution(**overrides):
@@ -73,3 +74,25 @@ def test_unreadable_file_number_is_zero():
     assert contribution(file_number_text='abc').file_number == 0
     assert contribution(file_number_text='').file_number == 0
     assert contribution(file_number_text='1899771').file_number == 1899771
+
+
+def test_parse_cents():
+    assert parse_cents('5000') == 500000
+    assert parse_cents('5000.00') == 500000
+    assert parse_cents('-2500.50') == -250050
+    assert parse_cents('0.06') == 6
+    assert parse_cents('.77') == 77
+    assert parse_cents('') == 0
+    assert parse_cents('  12.3 ') == 1230
+    assert parse_cents('$1,000') == 100000
+    with pytest.raises(ValueError):
+        parse_cents('1.234')
+    with pytest.raises(ValueError):
+        parse_cents('abc')
+
+
+def test_ie_missing_column_raises(tmp_path):
+    bad = tmp_path / 'independent_expenditure_2026.csv'
+    bad.write_text('cand_id,spe_id\nH1, C1\n')
+    with pytest.raises(LayoutChanged):
+        list(ExpenditureFile(bad))

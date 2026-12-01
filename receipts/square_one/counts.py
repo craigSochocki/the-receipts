@@ -22,7 +22,8 @@ from functools import cache
 from pathlib import Path
 
 from receipts.domain.term import term_record
-from receipts.square_one import parsers
+from receipts.fec.candidates import candidates
+from receipts.fec.weball import candidate_summaries
 from receipts.transform import compute_2026
 
 CURRENT = 2026
@@ -48,7 +49,7 @@ def build_filed(bulk_dir: Path, cycles: list[int] | None = None) -> dict:
     """{(candidate_id, cycle): the election years the cycle's candidacies file for}."""
     filed: dict[tuple, set] = defaultdict(set)
     for cycle in cycles or ALL_CYCLES:
-        for row in parsers.candidate_rows(bulk_dir, cycle):
+        for row in candidates(bulk_dir, cycle):
             try:
                 year = int(row.election_year)
             except ValueError:
@@ -64,9 +65,9 @@ def build_races_getter(bulk_dir: Path):
     def races_for(cycle: int):
         race_map: dict[tuple, list] = defaultdict(list)
         race_of: dict[str, tuple] = {}
-        for row in parsers.weball_rows(bulk_dir, cycle):
+        for row in candidate_summaries(bulk_dir, cycle):
             race = (row.candidate_id[0], row.office_state, row.office_district)
-            race_map[race].append((row.candidate_id, row.cents('total_receipts')))
+            race_map[race].append((row.candidate_id, row.amount('total_receipts').cents))
             race_of[row.candidate_id] = race
         return dict(race_map), race_of
 

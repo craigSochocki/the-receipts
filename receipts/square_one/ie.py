@@ -13,7 +13,8 @@ Blank candidate IDs are resolved by name where the name allows.
 from collections import defaultdict
 from pathlib import Path
 
-from receipts.square_one import expenditures, parsers
+from receipts.fec.committees import committees
+from receipts.fec.independent_expenditures import IndependentExpenditure, independent_expenditures
 
 SUFFIXES = ('JR', 'SR', 'II', 'III', 'IV')
 
@@ -79,13 +80,13 @@ class IeRow:
         'resolved_via',
     )
 
-    def __init__(self, row: expenditures.IndependentExpenditure, excluded: str | None) -> None:
+    def __init__(self, row: IndependentExpenditure, excluded: str | None) -> None:
         self.spender_id = row.spe_id
         self.candidate_id = row.candidate_id
         self.candidate_name = row.cand_name.strip()
         self.cycle = row.cycle
         self.direction = row.direction
-        self.cents = row.amount_cents
+        self.cents = row.amount.cents
         self.office = row.can_office.strip()
         self.state = row.can_office_state.strip()
         self.district = row.can_office_dis.strip()
@@ -104,8 +105,8 @@ class IeRow:
 
 def _latest(rows: list) -> tuple[list, list]:
     """One row per (spender, transaction ID): latest receipt, then highest file number."""
-    kept: dict[tuple, expenditures.IndependentExpenditure] = {}
-    dropped: list[expenditures.IndependentExpenditure] = []
+    kept: dict[tuple, IndependentExpenditure] = {}
+    dropped: list[IndependentExpenditure] = []
     for row in rows:
         prior = kept.get(row.identity)
         if prior is None:
@@ -137,25 +138,25 @@ def derive_ie(
         'candidate_not_identified_cents': 0,
     }
     for cycle in cycles:
-        registered = {r.committee_id for r in parsers.committee_rows(bulk_dir, cycle)}
-        filed = list(expenditures.ie_rows(bulk_dir / 'ie', cycle))
+        registered = {r.committee_id for r in committees(bulk_dir, cycle)}
+        filed = list(independent_expenditures(bulk_dir / 'ie', cycle))
         stats['rows_read'] += len(filed)
         kept, dropped = _latest(filed)
         stats['dedup_dropped_rows'] += len(dropped)
-        stats['dedup_dropped_cents'] += sum(r.amount_cents for r in dropped)
+        stats['dedup_dropped_cents'] += sum(r.amount.cents for r in dropped)
         for row in kept:
             if row.spe_id not in registered:
                 excluded = 'unregistered_committee'
                 stats['unregistered_committee_rows'] += 1
-                stats['unregistered_committee_cents'] += row.amount_cents
+                stats['unregistered_committee_cents'] += row.amount.cents
             elif not row.candidate_id:
                 excluded = 'blank_candidate'
                 stats['blank_candidate_rows'] += 1
-                stats['blank_candidate_cents'] += row.amount_cents
+                stats['blank_candidate_cents'] += row.amount.cents
             elif row.candidate_id not in identified:
                 excluded = 'candidate_not_identified'
                 stats['candidate_not_identified_rows'] += 1
-                stats['candidate_not_identified_cents'] += row.amount_cents
+                stats['candidate_not_identified_cents'] += row.amount.cents
             else:
                 excluded = None
             rows.append(IeRow(row, excluded))

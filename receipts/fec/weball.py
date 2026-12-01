@@ -2,8 +2,7 @@
 
 from typing import NamedTuple
 
-from receipts.domain.money import Money
-from receipts.fec.bulk_file import BulkFile
+from receipts.fec.bulk_file import BulkFile, fec_money
 
 
 class CandidateSummary(NamedTuple):
@@ -39,7 +38,7 @@ class CandidateSummary(NamedTuple):
     committee_refunds: str
 
     def amount(self, field):
-        return Money.parse(getattr(self, field))
+        return fec_money(getattr(self, field))
 
 
 def candidate_summaries(bulk_dir, cycle):

@@ -19,6 +19,7 @@ import time
 from pathlib import Path
 
 from receipts.common.settings import repo_root, settings
+from receipts.fec.committee_contributions import committee_contributions
 from receipts.square_one import (
     audits,
     conduit,
@@ -26,7 +27,6 @@ from receipts.square_one import (
     ie,
     money,
     opposition,
-    parsers,
     roster,
     transfers,
     variants,
@@ -159,16 +159,16 @@ def derive_ryan(bulk, aipac, started):
     _step('Ryan election-attributed refunds', started)
     ryan_rows = [
         row
-        for row in parsers.pas2_rows(bulk, 2026)
+        for row in committee_contributions(bulk, 2026)
         if row.candidate_id == 'H8NY19223' and row.committee_id == aipac
     ]
     ryan_counted = [
         row
         for row in ryan_rows
-        if row.transaction_type in ('24K', '24P') and not (row.is_earmark and row.amount_cents < 0)
+        if row.transaction_type in ('24K', '24P') and not (row.is_earmark and row.amount.cents < 0)
     ]
     attributed = transfers.attribute_refunds_by_election(ryan_counted, 2026)
-    net = sum(row.amount_cents for row in ryan_counted)
+    net = sum(row.amount.cents for row in ryan_counted)
     return attributed, net
 
 

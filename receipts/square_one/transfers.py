@@ -24,7 +24,7 @@ Two corrections to person-level rollups, both from the transfers/Ryan pilot:
 
 from pathlib import Path
 
-from receipts.square_one import parsers
+from receipts.fec.candidates import candidates
 
 TRANSFER_FIELDS = ('transfers_from_auth', 'transfers_to_auth')
 
@@ -33,7 +33,7 @@ def principal_committees(bulk_dir: Path, cycles: list[int]) -> dict[str, str]:
     """candidate ID -> principal committee, from the candidate master."""
     principal = {}
     for cycle in cycles:
-        for row in parsers.candidate_rows(bulk_dir, cycle):
+        for row in candidates(bulk_dir, cycle):
             principal.setdefault(row.candidate_id, row.principal_committee)
     return principal
 
@@ -42,7 +42,7 @@ def candidate_offices(bulk_dir: Path, cycles: list[int]) -> dict[str, str]:
     """candidate ID -> office (H/S/P) in its latest cycle."""
     offices = {}
     for cycle in sorted(cycles):
-        for row in parsers.candidate_rows(bulk_dir, cycle):
+        for row in candidates(bulk_dir, cycle):
             offices[row.candidate_id] = row.office
     return offices
 
@@ -150,7 +150,7 @@ def attribute_refunds_by_election(rows: list, filing_cycle: int) -> dict:
     """
     attributed: dict[tuple, int] = {}
     for row in rows:
-        cents = row.amount_cents
+        cents = row.amount.cents
         if cents < 0:
             year = election_year(row.election)
             cycle = year if year is not None else filing_cycle

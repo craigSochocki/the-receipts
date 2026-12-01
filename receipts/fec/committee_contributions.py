@@ -2,8 +2,7 @@
 
 from typing import NamedTuple
 
-from receipts.domain.money import Money
-from receipts.fec.bulk_file import BulkFile
+from receipts.fec.bulk_file import BulkFile, fec_money
 
 CONTRIBUTION_TO_CANDIDATE = ('24K', '24P')
 
@@ -38,7 +37,7 @@ class CommitteeContribution(NamedTuple):
 
     @property
     def amount(self):
-        return Money.parse(self.amount_text)
+        return fec_money(self.amount_text)
 
     @property
     def is_earmark(self):

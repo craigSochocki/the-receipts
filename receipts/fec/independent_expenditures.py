@@ -4,8 +4,7 @@ import csv
 from datetime import datetime
 from typing import NamedTuple
 
-from receipts.domain.money import Money
-from receipts.fec.bulk_file import LayoutChanged
+from receipts.fec.bulk_file import LayoutChanged, fec_money
 
 SUPPORT, OPPOSE = 'S', 'O'
 
@@ -54,7 +53,7 @@ class IndependentExpenditure(NamedTuple):
 
     @property
     def amount(self):
-        return Money.parse(self.exp_amo)
+        return fec_money(self.exp_amo)
 
     @property
     def received(self):
@@ -87,7 +86,7 @@ class ExpenditureFile:
         self.columns = None
 
     def __iter__(self):
-        with open(self.path, newline='') as f:
+        with open(self.path, newline='', encoding='utf-8', errors='replace') as f:
             reader = csv.DictReader(f)
             self.columns = reader.fieldnames
             self._check_header()

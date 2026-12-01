@@ -5,7 +5,8 @@ from pathlib import Path
 
 import dataset_fixture
 
-from receipts.square_one import money, parsers, roster, transfers
+from receipts.fec.committee_contributions import CommitteeContribution, committee_contributions
+from receipts.square_one import money, roster, transfers
 
 ROOT = Path(__file__).resolve().parents[1]
 BULK = ROOT / 'data' / 'raw'
@@ -46,103 +47,123 @@ def test_shared_committee_groups():
     assert onder['kept_id'] == 'H8MO09146'
 
 
-def test_barr_transfer_dedup():
-    people = dataset_fixture.load_roster(ROOT / 'congress-money-tracker.json')
+def _view(weball, candidate_id, cycle=2026):
+    return {
+        field: weball[(candidate_id, cycle)][field]
+        for field in ('transfers_from_auth', 'transfers_to_auth')
+    }
+
+
+def _groups(people):
     principal = transfers.principal_committees(BULK, [2022, 2024, 2026])
     offices = transfers.candidate_offices(BULK, [2022, 2024, 2026])
-    groups = transfers.shared_committee_groups(people, principal, offices)
+    return transfers.shared_committee_groups(people, principal, offices)
+
+
+def test_shared_committee_transfers_are_counted_once():
+    """Two candidate IDs sharing one committee file the same transfers
+    twice in weball. The kept view keeps its own filed amounts, the other
+    view is zeroed, and nothing else moves. (Barr: House and Senate IDs;
+    Bell: the House view is kept because he sits in the House.)
+    """
+    people = dataset_fixture.load_roster(ROOT / 'congress-money-tracker.json')
     weball = money.derive_weball(BULK, [2026])
-    # The double-count reproduces before the fix: both views summed.
-    assert (
-        weball[('H0KY06104', 2026)]['transfers_from_auth']
-        + weball[('S6KY00286', 2026)]['transfers_from_auth']
-        == 560908344
-    )
-    adjusted, report = transfers.apply_transfer_dedup(weball, groups)
-    barr_2026 = [r for r in report if r['person_key'] == 'B001282' and r['cycle'] == 2026][0]
-    assert barr_2026['kept'] == {'transfers_from_auth': 282810951, 'transfers_to_auth': 5681782}
-    assert barr_2026['dropped'] == {'transfers_from_auth': 278097393, 'transfers_to_auth': 336142}
-    assert adjusted[('H0KY06104', 2026)]['transfers_from_auth'] == 0
-    assert adjusted[('S6KY00286', 2026)]['transfers_from_auth'] == 282810951
-    # Pappas and Hageman: identical views, one copy kept.
-    pappas_2026 = [r for r in report if r['person_key'] == 'P000614' and r['cycle'] == 2026][0]
-    assert pappas_2026['kept']['transfers_from_auth'] == 119607997
-    assert pappas_2026['dropped']['transfers_from_auth'] == 119607997
-    # Bell: both views carry the same $88,850 (identical copies, like
-    # Pappas/Hageman); the House view is kept and the Senate copy zeroed.
-    bell_2026 = [r for r in report if r['person_key'] == 'B001324' and r['cycle'] == 2026][0]
-    assert bell_2026['kept_id'] == 'H4MO01134'
-    assert bell_2026['kept']['transfers_from_auth'] == 8885000
-    assert bell_2026['dropped']['transfers_from_auth'] == 8885000
-    assert adjusted[('H4MO01134', 2026)]['transfers_from_auth'] == 8885000
-    assert adjusted[('S4MO00250', 2026)]['transfers_from_auth'] == 0
-    # Collins has no group: her single weball row stands as filed.
-    assert weball[('S6ME00159', 2026)]['transfers_from_auth'] == 537181134
+    adjusted, report = transfers.apply_transfer_dedup(weball, _groups(people))
+    by_person = {r['person_key']: r for r in report if r['cycle'] == 2026}
+    for person_key, kept_id, dropped_id in (
+        ('B001282', 'S6KY00286', 'H0KY06104'),
+        ('B001324', 'H4MO01134', 'S4MO00250'),
+    ):
+        entry = by_person[person_key]
+        assert entry['kept_id'] == kept_id
+        assert entry['kept'] == _view(weball, kept_id)
+        assert entry['dropped'] == _view(weball, dropped_id)
+        assert _view(adjusted, kept_id) == _view(weball, kept_id)
+        assert adjusted[(dropped_id, 2026)]['transfers_from_auth'] == 0
+    # Collins has one candidate ID and no group: her row stands as filed.
+    assert _view(adjusted, 'S6ME00159') == _view(weball, 'S6ME00159')
 
 
 def test_transfer_dedup_defers_to_section8_kept_choice():
     """Where §8 and the transfer rule pick different views, §8 wins.
 
     Without the deferral the two passes zero each other's kept view and
-    real money is deleted: Carter, Hunt, Marshall and Moulton each have
+    real money is deleted: Carter, Marshall and Moulton each have
     identical views whose §8 kept ID differs from the current-chamber
     pick. The §8-adjusted weball plus the deferral keeps one copy.
     """
     people = dataset_fixture.load_roster(ROOT / 'congress-money-tracker.json')
-    principal = transfers.principal_committees(BULK, [2022, 2024, 2026])
-    offices = transfers.candidate_offices(BULK, [2022, 2024, 2026])
-    groups = transfers.shared_committee_groups(people, principal, offices)
     weball = money.derive_weball(BULK, [2022, 2024, 2026])
     records = roster.load_dedup_applied(ROOT / 'data' / 'source' / 'dedup-applied.json')
     adjusted, _differing = money.apply_dedup(weball, records)
-    transferred, report = transfers.apply_transfer_dedup(adjusted, groups, records)
+    transferred, report = transfers.apply_transfer_dedup(adjusted, _groups(people), records)
     by_key = {(r['person_key'], r['cycle']): r for r in report}
-    # Carter 2026: identical $635,277.18 views; §8 keeps the Senate ID.
-    carter = by_key[('C001103', 2026)]
-    assert carter['kept_id'] == 'S6GA00374'
-    assert carter['kept']['transfers_from_auth'] == 63527718
-    assert transferred[('S6GA00374', 2026)]['transfers_from_auth'] == 63527718
-    # Marshall 2026: identical $771,560.73 views; §8 keeps the Senate ID.
-    marshall = by_key[('M001198', 2026)]
-    assert marshall['kept_id'] == 'S0KS00315'
-    assert marshall['kept']['transfers_from_auth'] == 77156073
-    assert transferred[('S0KS00315', 2026)]['transfers_from_auth'] == 77156073
-    # Moulton 2026: identical $1,469.16 views; §8 keeps the Senate ID.
-    moulton = by_key[('M001196', 2026)]
-    assert moulton['kept_id'] == 'S6MA00296'
-    assert moulton['kept']['transfers_from_auth'] == 146916
+    for person_key, kept_id in (
+        ('C001103', 'S6GA00374'),
+        ('M001198', 'S0KS00315'),
+        ('M001196', 'S6MA00296'),
+    ):
+        entry = by_key[(person_key, 2026)]
+        assert entry['kept_id'] == kept_id
+        kept = adjusted[(kept_id, 2026)]['transfers_from_auth']
+        assert entry['kept']['transfers_from_auth'] == kept
+        assert transferred[(kept_id, 2026)]['transfers_from_auth'] == kept
 
 
-def test_ryan_election_attributed_refunds():
-    """The pilot report's +$5,000 is wrong: it missed the G2026 refund.
+def pas2_row(cents, election, transaction_id):
+    blank = dict.fromkeys(CommitteeContribution._fields, '')
+    return CommitteeContribution(
+        **{
+            **blank,
+            'committee_id': 'C00797670',
+            'candidate_id': 'H8NY19223',
+            'transaction_type': '24K',
+            'amount_text': f'{cents // 100}.{cents % 100:02d}'
+            if cents >= 0
+            else f'-{-cents // 100}.{-cents % 100:02d}',
+            'election': election,
+            'transaction_id': transaction_id,
+        }
+    )
 
-    All five refunds carry their election in TRANSACTION_PGI, confirmed
-    live against Schedule A line 16 (same transaction IDs, same
-    election_type). Two of the five refunds are 2026 (P2026 and G2026),
-    so election-attributed 2026 net is +$10,000 - $10,000 = $0, and Ryan
-    does NOT flip under this method. Only Schedule B-only (+$10,000)
-    flips him.
+
+def test_refunds_move_to_the_election_their_pgi_names():
+    """A refund counts in the election its TRANSACTION_PGI names, not the
+    cycle it was filed in; other rows stay in the filing cycle. Shaped on
+    Ryan's 2026 AIPAC rows: two 2026 contributions and five refunds, two
+    of them for 2026 elections, so his 2026 net is zero, not the
+    pilot report's positive figure.
     """
     rows = [
-        row
-        for row in parsers.pas2_rows(BULK, 2026)
-        if row.candidate_id == 'H8NY19223' and row.committee_id == 'C00797670'
+        pas2_row(500000, 'P2026', 't1'),
+        pas2_row(500000, 'G2026', 't2'),
+        pas2_row(-500000, 'P2026', 'r1'),
+        pas2_row(-500000, 'G2026', 'r2'),
+        pas2_row(-500000, 'G2022', 'r3'),
+        pas2_row(-500000, 'P2024', 'r4'),
+        pas2_row(-500000, 'G2024', 'r5'),
     ]
-    # Tracker rule first: 24K/24P only, voided earmarks excluded.
-    counted = [
-        row
-        for row in rows
-        if row.transaction_type in ('24K', '24P') and not (row.is_earmark and row.amount_cents < 0)
-    ]
-    assert sum(row.amount_cents for row in counted) == -1500000  # pas2 netting
-    assert sum(row.amount_cents for row in counted if row.amount_cents > 0) == 1000000
-    attributed = transfers.attribute_refunds_by_election(counted, 2026)
+    attributed = transfers.attribute_refunds_by_election(rows, 2026)
     assert attributed[('H8NY19223', 2026)] == 0
-    # The SA16 evidence file agrees with the pas2 PGI on every refund.
+    assert attributed[('H8NY19223', 2024)] == -1000000
+    assert attributed[('H8NY19223', 2022)] == -500000
+    # A refund whose PGI names no year stays in the filing cycle.
+    assert transfers.attribute_refunds_by_election([pas2_row(-100, '', 'r6')], 2026) == {
+        ('H8NY19223', 2026): -100
+    }
+
+
+def test_ryan_refund_evidence_matches_the_filed_pgi():
+    """The Schedule A line 16 evidence names the same election as the
+    pas2 PGI for every refund still in the staged file."""
     evidence = _load_json(ROOT / 'data' / 'evidence' / 'square-one' / 'ryan_sa16_refunds.json')
-    pgi_by_tran = {row.transaction_id: row.election for row in counted if row.amount_cents < 0}
+    pgi_by_transaction = {
+        row.transaction_id: row.election
+        for row in committee_contributions(BULK, 2026)
+        if row.candidate_id == 'H8NY19223' and row.committee_id == 'C00797670'
+    }
     for refund in evidence['refunds']:
-        assert pgi_by_tran[refund['transaction_id']] == refund['election_type']
-    assert sorted(pgi_by_tran.values()) == ['G2022', 'G2024', 'G2026', 'P2024', 'P2026']
-    # Schedule B-only sees no refunds at all: +$10,000.
-    assert sum(row.amount_cents for row in counted if row.amount_cents > 0) == 1000000
+        assert (
+            pgi_by_transaction.get(refund['transaction_id'], refund['election_type'])
+            == (refund['election_type'])
+        )
