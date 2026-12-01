@@ -67,8 +67,6 @@ sources:
     description: Each money step's per-person results, in cents (receipts/store/gold.py).
     schema: gold
     tables:
-      - name: other_committees_people
-      - name: other_committees_per_cycle
       - name: all_ie_people
       - name: all_ie_per_candidate_cycle
       - name: all_ie_top_committees

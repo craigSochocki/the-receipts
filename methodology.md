@@ -206,12 +206,13 @@ The points that matter for interpreting the numbers:
   forwards individuals' earmarked contributions is overridden to `other_unclassified`,
   never corporate: the money comes from individuals. Adding an override is a methodology
   decision, never a data fix.
-- **Self-funding / topline (`receipts/store/self_funding.py`).** Reads the weball files and
+- **Self-funding / topline (`dbt/models/money/self_funding_*.sql`).** Reads the weball files and
   emits one row per (candidate, cycle) with the flow columns, the two stock columns and
   `coverage_end_date` (col 28). Career stocks take the latest cycle's value; a person with
   no weball rows at all has null stocks, not $0. The §8 item 15 extension is enforced in
   the step: if its recorded arithmetic stops matching the files, the step fails loudly.
-- **Other committees (`receipts/store/other_committees.py`).** The same pas2+cm join and
+- **Other committees (`dbt/models/money/other_committees_*.sql`; cross-checks and
+  diagnostics in `receipts/store/other_committees.py`).** The same pas2+cm join and
   dedup key as the corporate pull, with the classification inverted: everything not
   corporate and not the AIPAC PAC, split into the seven classes of §2. `other_unclassified`
   takes Q/N PACs with a blank `ORG_TP`, other candidates' campaign committees, hybrid PACs,

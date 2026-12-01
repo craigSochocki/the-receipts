@@ -25,6 +25,17 @@ models:
     description: Each roster person's nonzero weball rows, career cycle by cycle.
   - name: self_funding_people
     description: Each roster person's self-funding and topline, career and current cycle.
+  - name: other_committees_candidate_cycles
+    description: Counted committee money per roster candidate ID and career cycle, by class.
+    data_tests:
+      - unique: {arguments: {column_name: "candidate_id || '/' || cycle"}}
+  - name: other_committees_per_cycle
+    description: Each roster person's other-committee money, career cycle by cycle.
+  - name: other_committees_people
+    description: Each roster person's career other-committee money by class, with notes.
+    columns:
+      - name: person_key
+        data_tests: [unique, not_null]
 
 unit_tests:
   - name: kept_id_prefers_the_record_then_the_chamber_in_the_committee_master
@@ -323,3 +334,76 @@ unit_tests:
         - {person_key: P, fec_candidate_ids: H1;S1, candidate_loans_career: 13000, self_funding_career: 16000, cash_on_hand_career: 9000, debts_owed_by_career: 1500, cash_on_hand_cycle: '2026', self_funding_2026: 1000, cash_on_hand_2026: 9000, data_notes: 'dedup partial 2024: weball col 13 differs between kept S1 ($1234.56) and dropped H1 ($-0.05); both copies counted for that column (recorded dedup covers TTL_INDIV_CONTRIB only)'}
         - {person_key: Q, fec_candidate_ids: '', candidate_loans_career: null, self_funding_career: null, cash_on_hand_career: null, debts_owed_by_career: null, cash_on_hand_cycle: '', self_funding_2026: null, cash_on_hand_2026: null, data_notes: 'no FEC candidate IDs in roster — self-funding unknown (null, not zero)'}
         - {person_key: R, fec_candidate_ids: H9, candidate_loans_career: 0, self_funding_career: 0, cash_on_hand_career: null, debts_owed_by_career: null, cash_on_hand_cycle: '', self_funding_2026: 0, cash_on_hand_2026: null, data_notes: 'no weball rows found'}
+
+  - name: other_committees_sum_their_classes_and_say_why_money_is_missing
+    description: >
+      Classes sum across IDs and cycles into their own columns; corporate and AIPAC never count
+      as other committees but do count as FEC activity; WinRed conduit money stays unclassified
+      and is noted; no FEC ID is blank, not zero; only the named case carries the
+      reconciliation note.
+    model: other_committees_people
+    overrides:
+      vars:
+        other_committee_classes: [party_committees, labor_pacs, other_unclassified]
+        reconciliation_case: {candidate_id: H7, cycle: 2026}
+        coverage_end: {committee_money_pas2: '2026-10-04', weball: '2026-10-14'}
+    given:
+      - input: source('store', 'people')
+        rows:
+          - {person_key: P, full_name: P, roster_position: 0}
+          - {person_key: C, full_name: C, roster_position: 1}
+          - {person_key: W, full_name: W, roster_position: 2}
+          - {person_key: N, full_name: N, roster_position: 3}
+          - {person_key: L, full_name: L, roster_position: 4}
+      - input: source('store', 'person_candidate_ids')
+        rows:
+          - {person_key: P, candidate_id: H1, position: 0}
+          - {person_key: P, candidate_id: S1, position: 1}
+          - {person_key: C, candidate_id: H2, position: 0}
+          - {person_key: W, candidate_id: H3, position: 0}
+          - {person_key: L, candidate_id: H7, position: 0}
+      - input: ref('other_committees_candidate_cycles')
+        rows:
+          - {candidate_id: H1, cycle: 2022, party_committees: 0, earmark_party_committees: 0, labor_pacs: 100000, earmark_labor_pacs: 0, other_unclassified: 0, earmark_other_unclassified: 0, winred_included: 0, aipac: 0, corporate: 0}
+          - {candidate_id: S1, cycle: 2024, party_committees: 25000, earmark_party_committees: 0, labor_pacs: 50000, earmark_labor_pacs: 10000, other_unclassified: 0, earmark_other_unclassified: 0, winred_included: 0, aipac: 0, corporate: 0}
+          - {candidate_id: H2, cycle: 2024, party_committees: 0, earmark_party_committees: 0, labor_pacs: 0, earmark_labor_pacs: 0, other_unclassified: 0, earmark_other_unclassified: 0, winred_included: 0, aipac: 500000, corporate: 900000}
+          - {candidate_id: H3, cycle: 2024, party_committees: 0, earmark_party_committees: 0, labor_pacs: 0, earmark_labor_pacs: 0, other_unclassified: -5200, earmark_other_unclassified: 0, winred_included: -5200, aipac: 0, corporate: 0}
+          - {candidate_id: H7, cycle: 2026, party_committees: 0, earmark_party_committees: 0, labor_pacs: 500000, earmark_labor_pacs: 0, other_unclassified: 4275000, earmark_other_unclassified: 0, winred_included: 0, aipac: 0, corporate: 0}
+      - input: source('store', 'candidate_summaries')
+        rows:
+          - {candidate_id: H7, cycle: 2026, other_committee_contributions_cents: 7115000}
+    expect:
+      rows:
+        - {person_key: P, labor_pacs_career: 150000, labor_pacs_earmark_transmitted_career: 10000, other_committees_total_career: 175000, data_notes: '', reconciliation_note: ''}
+        - {person_key: C, labor_pacs_career: 0, labor_pacs_earmark_transmitted_career: 0, other_committees_total_career: 0, data_notes: 'FEC activity found; all other-committee totals zero', reconciliation_note: ''}
+        - {person_key: W, labor_pacs_career: 0, labor_pacs_earmark_transmitted_career: 0, other_committees_total_career: -5200, data_notes: 'other_unclassified includes WinRed conduit net -52.00 (see diagnostics)', reconciliation_note: ''}
+        - {person_key: N, labor_pacs_career: null, labor_pacs_earmark_transmitted_career: null, other_committees_total_career: null, data_notes: 'no FEC candidate IDs in roster', reconciliation_note: ''}
+        - {person_key: L, labor_pacs_career: 500000, labor_pacs_earmark_transmitted_career: 0, other_committees_total_career: 4775000, data_notes: '', reconciliation_note: '2026 PENDING RECONCILIATION: other-committee money in 2026 is $47,750.00 by pas2 (labor $5,000.00; other-unclassified $42,750.00) but weball col 26 (OTHER_POL_CMTE_CONTRIB) reports $71,150.00 — $23,400.00 residual, not reproducible from the staged bulk files (pas2 judged complete through Oct 4, weball through Oct 14). Do not adjust either figure.'}
+
+  - name: other_committee_cycles_list_rows_with_money_or_earmarks
+    description: >
+      Rows are listed by cycle then roster ID order; a row with only corporate or AIPAC money
+      is left out; an earmark of zero is null.
+    model: other_committees_per_cycle
+    overrides:
+      vars:
+        other_committee_classes: [party_committees, labor_pacs]
+    given:
+      - input: source('store', 'people')
+        rows:
+          - {person_key: P, full_name: P, roster_position: 0}
+      - input: source('store', 'person_candidate_ids')
+        rows:
+          - {person_key: P, candidate_id: H1, position: 1}
+          - {person_key: P, candidate_id: S1, position: 0}
+      - input: ref('other_committees_candidate_cycles')
+        rows:
+          - {candidate_id: H1, cycle: 2024, party_committees: 0, earmark_party_committees: 0, labor_pacs: 100, earmark_labor_pacs: 0, winred_included: 0, aipac: 0, corporate: 0}
+          - {candidate_id: S1, cycle: 2024, party_committees: 0, earmark_party_committees: 30, labor_pacs: 0, earmark_labor_pacs: 0, winred_included: 0, aipac: 0, corporate: 0}
+          - {candidate_id: H1, cycle: 2022, party_committees: 5, earmark_party_committees: 0, labor_pacs: 0, earmark_labor_pacs: 0, winred_included: 0, aipac: 0, corporate: 0}
+          - {candidate_id: S1, cycle: 2022, party_committees: 0, earmark_party_committees: 0, labor_pacs: 0, earmark_labor_pacs: 0, winred_included: 0, aipac: 7, corporate: 9}
+    expect:
+      rows:
+        - {person_key: P, entry: 0, cycle: 2022, candidate_id: H1, party_committees: 5, labor_pacs: 0, earmark_party_committees: null, earmark_labor_pacs: null}
+        - {person_key: P, entry: 1, cycle: 2024, candidate_id: S1, party_committees: 0, labor_pacs: 0, earmark_party_committees: 30, earmark_labor_pacs: null}
+        - {person_key: P, entry: 2, cycle: 2024, candidate_id: H1, party_committees: 0, labor_pacs: 100, earmark_party_committees: null, earmark_labor_pacs: null}
