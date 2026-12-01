@@ -31,10 +31,6 @@ def self_funding(audit, dataset):
         'total_receipts_2026',
     ):
         audit.pin(f'Constantino {col}', f'spot.constantino.{col}', const[col])
-    audit.check(
-        'debts_owed_to_career is null for every numeric row',
-        all(r['debts_owed_to_career'] is None for r in dataset.with_known_money),
-    )
     arm = dataset.by_key.get('A000383')
     audit.check(
         'Armstrong new money columns are unknown, top committees null',

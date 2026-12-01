@@ -68,7 +68,7 @@ differing as (
 select tracked.person_key, tracked.full_name,
     coalesce(ids.fec_candidate_ids, '') as fec_candidate_ids,
 {% set fields = ['candidate_contributions', 'candidate_loans', 'loan_repayments', 'debts_owed_by',
-    'debts_owed_to', 'total_receipts', 'total_disbursements', 'cash_on_hand',
+    'total_receipts', 'total_disbursements', 'cash_on_hand',
     'transfers_from_auth', 'transfers_to_auth'] %}
     {% for span, source in [('career', 'career'), ('cycle', none), ('2026', 'current')] %}
     {% if source is none %}
@@ -76,8 +76,7 @@ select tracked.person_key, tracked.full_name,
     coalesce(latest.cycle::varchar, '') as debts_owed_by_cycle,
     {% else %}
     {% for field in fields %}
-    {% if field == 'debts_owed_to' %}null
-    {%- elif field in stocks %}{{ 'career_stocks' if span == 'career' else source }}.{{ field }}
+    {% if field in stocks %}{{ 'career_stocks' if span == 'career' else source }}.{{ field }}
     {%- else %}case when ids.person_key is not null then coalesce({{ source }}.{{ field }}, 0) end
     {%- endif %}::bigint as {{ field }}_{{ span }},
     {% endfor %}

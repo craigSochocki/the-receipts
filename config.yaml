@@ -206,7 +206,6 @@ dataset:
     - self_funding_career
     - loan_repayments_career
     - debts_owed_by_career
-    - debts_owed_to_career
     - total_receipts_career
     - total_disbursements_career
     - transfers_from_auth_career
@@ -312,7 +311,6 @@ dataset:
     - self_funding_career
     - loan_repayments_career
     - debts_owed_by_career
-    - debts_owed_to_career
     - total_receipts_career
     - total_disbursements_career
     - transfers_from_auth_career

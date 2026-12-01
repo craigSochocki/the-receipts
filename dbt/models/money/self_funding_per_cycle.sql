@@ -1,12 +1,12 @@
 -- Each tracked person's weball rows, career cycle by cycle and ID by ID in roster order, in
--- cents; a row whose figures are all zero is left out. debts_owed_to is not in weball.
+-- cents; a row whose figures are all zero is left out.
 select ids.person_key,
     row_number() over (
         partition by ids.person_key order by finances.cycle, ids.position
     ) - 1 as entry,
     finances.cycle, finances.candidate_id,
     finances.candidate_contributions, finances.candidate_loans, finances.loan_repayments,
-    finances.debts_owed_by, null::bigint as debts_owed_to,
+    finances.debts_owed_by,
     finances.total_receipts, finances.total_disbursements, finances.cash_on_hand,
     finances.transfers_from_auth, finances.transfers_to_auth,
     finances.coverage_end as coverage_end_date
