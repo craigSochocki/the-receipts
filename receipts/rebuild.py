@@ -24,7 +24,6 @@ from receipts.store import (
     other_committees,
     pro_israel,
     resolved_spending,
-    self_funding,
 )
 from receipts.transform import (
     apply_fec_lookup,
@@ -50,7 +49,6 @@ STEPS = [
     Step('receipts.store.models silver', lambda: models.build('silver')),
     Step('receipts.square_one.derive', derive.run_rebuild_step),
     Step('receipts.store.resolved_spending', resolved_spending.main),
-    Step('receipts.store.self_funding', self_funding.main),
     Step('receipts.store.other_committees', other_committees.main),
     Step('receipts.store.all_ie', all_ie.main),
     Step('receipts.store.pro_israel', pro_israel.main),

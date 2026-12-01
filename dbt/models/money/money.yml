@@ -1,7 +1,7 @@
 version: 2
 
 models:
-  - name: accepted_kept_ids
+  - name: kept_ids
     data_tests:
       - unique: {arguments: {column_name: "person_key || '/' || cycle"}}
   - name: accepted_aipac_claims
@@ -17,14 +17,23 @@ models:
       - name: person_key
         data_tests: [unique, not_null]
 
+  - name: self_funding_transfer_claims
+    description: Each roster person's corrected transfers per covered cycle and the kept ID they sit on.
+  - name: self_funding_candidate_cycles
+    description: weball per roster candidate ID and cycle, with the corrected transfers in place.
+  - name: self_funding_per_cycle
+    description: Each roster person's nonzero weball rows, career cycle by cycle.
+  - name: self_funding_people
+    description: Each roster person's self-funding and topline, career and current cycle.
+
 unit_tests:
   - name: kept_id_prefers_the_record_then_the_chamber_in_the_committee_master
     description: >
       The §8 record's kept ID wins; else the first ID whose office in the committee master
       matches the current chamber (the master, not the ID's first letter); else the last ID.
-    model: accepted_kept_ids
+    model: kept_ids
     overrides:
-      vars: {api_cycles: [2024]}
+      vars: {api_cycles: [2024], career_cycles: [2024]}
     given:
       - input: source('store', 'candidacies')
         rows:
@@ -202,3 +211,115 @@ unit_tests:
         - {person_key: L, fec_candidate_ids: H1, udp_ie_support_career: 1005000, data_notes: 'UDP support by cycle (2026 partial) — 2022: $10,000.00; 2024: $50.00. Includes $50.00 of 2024 support identified by candidate name/state/district; the FEC file left cand_id blank for those rows. UDP also spent $30.00 opposing this person (excluded from support total).'}
         - {person_key: B, fec_candidate_ids: H2;S2, udp_ie_support_career: 0, data_notes: 'No UDP support spending found in 2022/2024/2026 IE files. Summed across 2 candidate IDs.'}
         - {person_key: N, fec_candidate_ids: '', udp_ie_support_career: 0, data_notes: 'No FEC candidate ID on file; not searchable in IE data.'}
+
+  - name: transfer_pairs_correct_to_zero_only_in_the_api_cycles
+    description: >
+      A person with no corrected transfers in a covered cycle corrects to zero in an API cycle
+      and is left as filed (null) in any other; a missing transfers-to is zero.
+    model: self_funding_transfer_claims
+    overrides:
+      vars: {api_cycles: [2024]}
+    given:
+      - input: source('gold', 'corrected_money')
+        rows:
+          - {person_key: A, cycle: 2020, transfers_from_cents: 10, transfers_to_cents: null}
+          - {person_key: A, cycle: 2024, transfers_from_cents: 5, transfers_to_cents: 6}
+      - input: source('store', 'people')
+        rows:
+          - {person_key: A, full_name: A, roster_position: 0}
+          - {person_key: B, full_name: B, roster_position: 1}
+      - input: ref('kept_ids')
+        rows:
+          - {person_key: A, cycle: 2020, kept_id: H1}
+          - {person_key: A, cycle: 2024, kept_id: H1}
+      - input: source('store', 'person_candidate_ids')
+        rows:
+          - {person_key: A, candidate_id: H1, position: 0}
+      - input: source('store', 'counted_summaries')
+        rows:
+          - {candidate_id: H1, cycle: 2020}
+    expect:
+      rows:
+        - {person_key: A, cycle: 2020, from_cents: 10, to_cents: 0, kept_id: H1, has_weball_row: true}
+        - {person_key: A, cycle: 2024, from_cents: 5, to_cents: 6, kept_id: H1, has_weball_row: false}
+        - {person_key: B, cycle: 2020, from_cents: null, to_cents: null, kept_id: null, has_weball_row: false}
+        - {person_key: B, cycle: 2024, from_cents: 0, to_cents: 0, kept_id: null, has_weball_row: false}
+
+  - name: corrected_transfers_sit_on_one_id_and_a_shared_id_keeps_its_claim
+    description: >
+      The kept ID carries the corrected pair and the person's other IDs zero; where the kept ID
+      filed no row the first ID that did carries it; a shared ID keeps the nonzero claim over a
+      later person's zero; a cycle without a corrected pair stays as filed.
+    model: self_funding_candidate_cycles
+    given:
+      - input: source('store', 'people')
+        rows:
+          - {person_key: A, full_name: A, roster_position: 0}
+          - {person_key: B, full_name: B, roster_position: 1}
+          - {person_key: C, full_name: C, roster_position: 2}
+          - {person_key: D, full_name: D, roster_position: 3}
+      - input: source('store', 'person_candidate_ids')
+        rows:
+          - {person_key: A, candidate_id: H1, position: 0}
+          - {person_key: A, candidate_id: S1, position: 1}
+          - {person_key: B, candidate_id: H9, position: 0}
+          - {person_key: C, candidate_id: H9, position: 0}
+          - {person_key: D, candidate_id: H3, position: 0}
+          - {person_key: D, candidate_id: H4, position: 1}
+      - input: ref('self_funding_transfer_claims')
+        rows:
+          - {person_key: A, roster_position: 0, cycle: 2026, from_cents: 500, to_cents: 7, kept_id: S1}
+          - {person_key: A, roster_position: 0, cycle: 2022, from_cents: null, to_cents: null, kept_id: S1}
+          - {person_key: B, roster_position: 1, cycle: 2024, from_cents: 100, to_cents: 0, kept_id: H9}
+          - {person_key: C, roster_position: 2, cycle: 2024, from_cents: 0, to_cents: 0, kept_id: H9}
+          - {person_key: D, roster_position: 3, cycle: 2024, from_cents: 40, to_cents: 4, kept_id: H4}
+      - input: source('store', 'counted_summaries')
+        rows:
+          - {candidate_id: H1, cycle: 2026, transfers_from_authorized_cents: 1000, transfers_to_authorized_cents: 10, cash_end_cents: 1}
+          - {candidate_id: S1, cycle: 2026, transfers_from_authorized_cents: 2000, transfers_to_authorized_cents: 20, cash_end_cents: 2}
+          - {candidate_id: H1, cycle: 2022, transfers_from_authorized_cents: 33, transfers_to_authorized_cents: 3, cash_end_cents: 3}
+          - {candidate_id: H9, cycle: 2024, transfers_from_authorized_cents: 999, transfers_to_authorized_cents: 9, cash_end_cents: 4}
+          - {candidate_id: H3, cycle: 2024, transfers_from_authorized_cents: 50, transfers_to_authorized_cents: 5, cash_end_cents: 5}
+    expect:
+      rows:
+        - {candidate_id: H1, cycle: 2026, transfers_from_auth: 0, transfers_to_auth: 0, cash_on_hand: 1}
+        - {candidate_id: S1, cycle: 2026, transfers_from_auth: 500, transfers_to_auth: 7, cash_on_hand: 2}
+        - {candidate_id: H1, cycle: 2022, transfers_from_auth: 33, transfers_to_auth: 3, cash_on_hand: 3}
+        - {candidate_id: H9, cycle: 2024, transfers_from_auth: 100, transfers_to_auth: 0, cash_on_hand: 4}
+        - {candidate_id: H3, cycle: 2024, transfers_from_auth: 40, transfers_to_auth: 4, cash_on_hand: 5}
+
+  - name: self_funding_sums_flows_takes_the_latest_stocks_and_notes_gaps
+    description: >
+      Flows sum across IDs and cycles; stocks are the latest cycle's; no FEC ID is unknown,
+      not zero; no weball row zeroes the flows and nulls the stocks; a weball column left
+      differing between double-counted copies is noted.
+    model: self_funding_people
+    overrides:
+      vars:
+        career_cycles: [2022, 2024, 2026]
+        current_cycle: 2026
+        weball_columns: {candidate_loans: 13}
+    given:
+      - input: source('store', 'people')
+        rows:
+          - {person_key: P, full_name: P, roster_position: 0}
+          - {person_key: Q, full_name: Q, roster_position: 1}
+          - {person_key: R, full_name: R, roster_position: 2}
+      - input: source('store', 'person_candidate_ids')
+        rows:
+          - {person_key: P, candidate_id: H1, position: 0}
+          - {person_key: P, candidate_id: S1, position: 1}
+          - {person_key: R, candidate_id: H9, position: 0}
+      - input: ref('self_funding_candidate_cycles')
+        rows:
+          - {candidate_id: H1, cycle: 2022, candidate_contributions: 0, candidate_loans: 10000, cash_on_hand: 4000, debts_owed_by: 500}
+          - {candidate_id: S1, cycle: 2024, candidate_contributions: 3000, candidate_loans: 2000, cash_on_hand: 7000, debts_owed_by: 0}
+          - {candidate_id: S1, cycle: 2026, candidate_contributions: 0, candidate_loans: 1000, cash_on_hand: 9000, debts_owed_by: 1500}
+      - input: source('store', 'summary_differences')
+        rows:
+          - {position: 0, person_key: P, candidate_id: H1, cycle: 2024, field: candidate_loans, kept_id: S1, kept_cents: 123456, dropped_cents: -5}
+    expect:
+      rows:
+        - {person_key: P, fec_candidate_ids: H1;S1, candidate_loans_career: 13000, self_funding_career: 16000, cash_on_hand_career: 9000, debts_owed_by_career: 1500, cash_on_hand_cycle: '2026', self_funding_2026: 1000, cash_on_hand_2026: 9000, data_notes: 'dedup partial 2024: weball col 13 differs between kept S1 ($1234.56) and dropped H1 ($-0.05); both copies counted for that column (recorded dedup covers TTL_INDIV_CONTRIB only)'}
+        - {person_key: Q, fec_candidate_ids: '', candidate_loans_career: null, self_funding_career: null, cash_on_hand_career: null, debts_owed_by_career: null, cash_on_hand_cycle: '', self_funding_2026: null, cash_on_hand_2026: null, data_notes: 'no FEC candidate IDs in roster — self-funding unknown (null, not zero)'}
+        - {person_key: R, fec_candidate_ids: H9, candidate_loans_career: 0, self_funding_career: 0, cash_on_hand_career: null, debts_owed_by_career: null, cash_on_hand_cycle: '', self_funding_2026: 0, cash_on_hand_2026: null, data_notes: 'no weball rows found'}
