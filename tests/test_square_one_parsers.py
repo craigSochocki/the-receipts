@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+import dataset_fixture
 import pytest
 
 from receipts.square_one import expenditures, parsers, roster
@@ -78,7 +79,7 @@ def test_cn_layout():
 
 
 def test_roster_load_is_roster_only():
-    people = roster.load_roster(ROOT / 'congress-money-tracker.json')
+    people = dataset_fixture.load_roster(ROOT / 'congress-money-tracker.json')
     assert len(people) == 664
     assert set(people[0]) == set(roster.ROSTER_FIELDS)
     assert 'aipac_pac_direct_career' not in people[0]

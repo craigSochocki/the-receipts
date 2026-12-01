@@ -3,6 +3,8 @@
 import json
 from pathlib import Path
 
+import dataset_fixture
+
 from receipts.square_one import conduit, roster
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -67,7 +69,7 @@ def test_fetterman_conduit_spot_checks():
 
 def test_classifier_reproduces_per_person_api3():
     """The classifier + collision resolutions reproduce the JFC agent's direct figures."""
-    people = roster.load_roster(ROOT / 'congress-money-tracker.json')
+    people = dataset_fixture.load_roster(ROOT / 'congress-money-tracker.json')
     cand_to_person = roster.person_of(people)
     surnames = conduit.person_surnames(people)
     cm_by_cycle = {}

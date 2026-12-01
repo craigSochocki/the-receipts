@@ -3,6 +3,8 @@
 import json
 from pathlib import Path
 
+import dataset_fixture
+
 from receipts.square_one import money, parsers, roster, transfers
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -15,7 +17,7 @@ def _load_json(path):
 
 
 def test_shared_committee_groups():
-    people = roster.load_roster(ROOT / 'congress-money-tracker.json')
+    people = dataset_fixture.load_roster(ROOT / 'congress-money-tracker.json')
     principal = transfers.principal_committees(BULK, [2022, 2024, 2026])
     offices = transfers.candidate_offices(BULK, [2022, 2024, 2026])
     groups = transfers.shared_committee_groups(people, principal, offices)
@@ -45,7 +47,7 @@ def test_shared_committee_groups():
 
 
 def test_barr_transfer_dedup():
-    people = roster.load_roster(ROOT / 'congress-money-tracker.json')
+    people = dataset_fixture.load_roster(ROOT / 'congress-money-tracker.json')
     principal = transfers.principal_committees(BULK, [2022, 2024, 2026])
     offices = transfers.candidate_offices(BULK, [2022, 2024, 2026])
     groups = transfers.shared_committee_groups(people, principal, offices)
@@ -86,7 +88,7 @@ def test_transfer_dedup_defers_to_section8_kept_choice():
     identical views whose §8 kept ID differs from the current-chamber
     pick. The §8-adjusted weball plus the deferral keeps one copy.
     """
-    people = roster.load_roster(ROOT / 'congress-money-tracker.json')
+    people = dataset_fixture.load_roster(ROOT / 'congress-money-tracker.json')
     principal = transfers.principal_committees(BULK, [2022, 2024, 2026])
     offices = transfers.candidate_offices(BULK, [2022, 2024, 2026])
     groups = transfers.shared_committee_groups(people, principal, offices)

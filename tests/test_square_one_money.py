@@ -4,8 +4,10 @@ import json
 import time
 from pathlib import Path
 
+import dataset_fixture
+
 from receipts.square_one import money, parsers, roster, transfers, variants
-from receipts.square_one.derive import derive_conduit
+from receipts.square_one.derive import derive_conduit, pro_israel_ids
 
 ROOT = Path(__file__).resolve().parents[1]
 BULK = ROOT / 'data' / 'raw'
@@ -39,14 +41,27 @@ def test_classify_committee():
 
 
 def test_full_derivation_matches_baseline_totals():
-    people = roster.load_roster(ROOT / 'congress-money-tracker.json')
+    people = dataset_fixture.load_roster(ROOT / 'congress-money-tracker.json')
     weball = money.derive_weball(BULK, CAREER)
     records = roster.load_dedup_applied(ROOT / 'data' / 'source' / 'dedup-applied.json')
     problems = money.check_dedup_record(weball, records)
     assert problems == []
     adjusted, differing = money.apply_dedup(weball, records)
-    committee_money, stats = money.derive_committee_money(BULK, CAREER, AIPAC, OVERRIDES)
+    committee_money, stats = money.derive_committee_money(
+        BULK, CAREER, AIPAC, OVERRIDES, pro_israel_ids()
+    )
     rolled = money.rollup_person_cycle(adjusted, committee_money, people, CAREER)
+
+    # Before the API cycles the pas2 base is what the dataset publishes, to
+    # the cent; from 2022 the API correction replaces it.
+    derived_base, _ = variants.pas2_base(committee_money, people)
+    published_base, _ = dataset_fixture.load_pas2_base(ROOT / 'congress-money-tracker.json')
+    zero = {'aipac': 0, 'pro_israel': 0}
+    for person in people:
+        for cycle in CAREER:
+            if cycle < 2022:
+                key = (person['person_key'], cycle)
+                assert derived_base.get(key, zero) == published_base.get(key, zero), key
 
     # The double-count decisions the files themselves produce match the record.
     derived = money.derive_dedup_candidates(weball, people)

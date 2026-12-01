@@ -4,6 +4,8 @@ import csv
 import json
 from pathlib import Path
 
+import dataset_fixture
+
 from receipts.square_one import ie, money, opposition, roster
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -56,7 +58,7 @@ def test_opposition_credit_single_backed_race():
 
 
 def test_full_ie_derivation_matches_baseline():
-    people = roster.load_roster(ROOT / 'congress-money-tracker.json')
+    people = dataset_fixture.load_roster(ROOT / 'congress-money-tracker.json')
     person_of = roster.person_of(people)
     weball = money.derive_weball(BULK, list(range(1980, 2027, 2)))
     rows, stats = ie.derive_ie(BULK, IE_CYCLES, people, weball)

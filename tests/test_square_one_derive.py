@@ -2,6 +2,8 @@
 
 from pathlib import Path
 
+import dataset_fixture
+
 from receipts.square_one import derive
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -9,7 +11,8 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def test_smoke_run_writes_schema_and_2026_counts(tmp_path):
     out = tmp_path / 'derived.json'
-    output = derive.run(ROOT, out, [2026], [2026])
+    people = dataset_fixture.load_roster(ROOT / 'congress-money-tracker.json')
+    output = derive.run(ROOT, people, out, [2026], [2026])
     assert out.exists()
     assert output['snapshot'] == '2026-11-22'
     assert output['audits_passed'] is True
