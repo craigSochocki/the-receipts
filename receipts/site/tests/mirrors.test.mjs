@@ -304,6 +304,18 @@ test('cardRestTop rests a card under the chart, or as low as stays whole on scre
   assert.equal(page.eval('cardRestTop(100, 700, 800, 689)'), null);
 });
 
+test('ghostGradient draws a bar\'s final mix as faint theme-coloured bands', () => {
+  const page = loadPage();
+  const mix = (v) => `color-mix(in srgb, var(${v}) 25%, transparent)`;
+  assert.equal(
+    page.eval("ghostGradient([['--dem-full', 3], ['--rep-full', 11.1], ['--grey-dot', 86]])"),
+    `linear-gradient(to right, ${mix('--dem-full')} 0% 3%, ${mix('--rep-full')} 3% 14.1%, ${mix('--grey-dot')} 14.1% 100%)`,
+  );
+  // Rounded widths that overshoot stop at the bar's end.
+  assert.match(page.eval("ghostGradient([['--dem-full', 60], ['--grey-dot', 40.2]])"), / 60% 100%\)$/);
+  assert.equal(page.eval('ghostGradient([])'), 'none');
+});
+
 test('segmentProgress completes a segment reveal by its step\'s halfway point', () => {
   const page = loadPage();
   // Nothing before the step, half-shown a quarter of the way in,
