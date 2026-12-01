@@ -35,6 +35,7 @@
   --rep-flagged:#e2aca6;
   --grey-dot:#c9c2b2;
   --flagged-seat:#171410;
+  --flagged-ring:transparent;
   --good:#3f6b4f;
   --radius:4px;
   --measure:660px;
@@ -58,6 +59,8 @@
     --rep-flagged:#eec4be;
     --grey-dot:#4a453a;
     --flagged-seat:#050404;
+    /* A near-black seat vanishes on dark paper: outline it. */
+    --flagged-ring:var(--ink-faint);
     --good:#8fc09e;
   }
 }
@@ -238,7 +241,7 @@ html.js.scrolly .scrolly-step.active .card{opacity:1}
 .waffle-grid i.d.flagged::after{background:var(--dem-full)}
 .waffle-grid i.r.flagged::after{background:var(--rep-full)}
 .waffle-grid i.i.flagged::after, .waffle-grid i.o.flagged::after{background:var(--paper)}
-.waffles[data-state="2"] .waffle-grid i.flagged{background:var(--flagged-seat)}
+.waffles[data-state="2"] .waffle-grid i.flagged{background:var(--flagged-seat); box-shadow:inset 0 0 0 1.5px var(--flagged-ring)}
 .waffles[data-state="2"] .waffle-grid i.flagged::after{opacity:1}
 .waffles[data-state="0"] .waffle-grid i.open,
 .waffles[data-state="1"] .waffle-grid i.open{background:transparent; box-shadow:inset 0 0 0 1px var(--hairline-strong)}
@@ -252,7 +255,7 @@ html.js.scrolly .scrolly-step.active .card{opacity:1}
 .waffles.scrubbing .waffle-grid i.r.p-fill{background:var(--rep-full)}
 .waffles.scrubbing .waffle-grid i.i.p-fill,
 .waffles.scrubbing .waffle-grid i.o.p-fill{background:var(--ink-faint)}
-.waffles.scrubbing .waffle-grid i.flagged.f-on{background:var(--flagged-seat)}
+.waffles.scrubbing .waffle-grid i.flagged.f-on{background:var(--flagged-seat); box-shadow:inset 0 0 0 1.5px var(--flagged-ring)}
 .waffles.scrubbing .waffle-grid i.flagged.f-on::after{opacity:1}
 
 /* ---------- legend dots ---------- */
@@ -267,7 +270,7 @@ html.js.scrolly .scrolly-step.active .card{opacity:1}
    with the party's colour in the centre. (The map legend keeps the
    tint dot: the map still fills dirty districts with the tint.) */
 #waffle-legend .dot.dem-flagged, #waffle-legend .dot.rep-flagged{
-  background:var(--flagged-seat); box-shadow:none; position:relative;
+  background:var(--flagged-seat); box-shadow:inset 0 0 0 1.5px var(--flagged-ring); position:relative;
 }
 #waffle-legend .dot.dem-flagged::after, #waffle-legend .dot.rep-flagged::after{
   content:""; position:absolute; left:50%; top:50%; width:42%; height:42%;
@@ -460,24 +463,29 @@ html.js.scrolly .member-view.fading{opacity:0}
   html.js.mscrolly .scrolly-step.active{opacity:1}
   html.js.mscrolly .scrolly-step .card{opacity:0}
   html.js.mscrolly .scrolly-step.active .card{opacity:1}
-  /* The active card draws over the pinned chart, never under it, so
-     its words are never clipped. A card that fits holds still at its
-     resting place (--card-top, from story.js) for its whole step; the
-     negative margin (--card-overhang) lets it hold until the step
-     hands over at the viewport middle, so the next card takes its
-     place without a gap. A card too tall to rest scrolls through,
-     still on top. */
-  html.js.mscrolly #beat-waffle .card,
-  html.js.mscrolly #beat-stacked .card,
-  html.js.mscrolly #beat-member .card{
-    position:relative; max-width:none; align-self:stretch;
-    background:var(--paper); padding-bottom:12px;
+  /* A pinned panel leaves room for the narration below it only if it
+     is compact: on a phone the bars are slimmer, each legend runs as
+     one wrapped line, and the member views' rows and chart are
+     shorter. The figures are all still there. */
+  html.js.mscrolly .beat-pin .stack-panel{margin-bottom:12px}
+  html.js.mscrolly .beat-pin .stack-panel:last-child{margin-bottom:0}
+  html.js.mscrolly .beat-pin .stacked{height:30px}
+  html.js.mscrolly .beat-pin .stack-legend{
+    display:flex; flex-wrap:wrap; gap:0 12px; margin-top:6px;
+    font-size:12.5px; line-height:1.5;
   }
-  html.js.mscrolly .scrolly-step.active .card{z-index:25}
-  html.js.mscrolly #beat-waffle .card.resting,
-  html.js.mscrolly #beat-stacked .card.resting,
-  html.js.mscrolly #beat-member .card.resting{
-    position:sticky; top:var(--card-top); margin-bottom:calc(-1 * var(--card-overhang, 0px));
+  html.js.mscrolly .beat-pin .stack-legend li{margin:0}
+  html.js.mscrolly .beat-pin .swatch{width:10px; height:10px; margin-right:5px}
+  html.js.mscrolly .beat-pin .rank-row{padding:2px 0}
+  html.js.mscrolly .beat-pin .rank-name{font-size:13.5px}
+  html.js.mscrolly .beat-pin .trend{height:160px; padding-top:22px}
+  /* Cards scroll under the pinned chart; a short fade below the
+     chart lets their lines dissolve into its edge instead of being
+     cut mid-line. */
+  html.js.mscrolly #beat-waffle .waffles::after,
+  html.js.mscrolly .beat-pin::after{
+    content:""; position:absolute; left:0; right:0; top:100%; height:28px;
+    background:linear-gradient(var(--paper), transparent); pointer-events:none;
   }
   /* The member views take turns inside the pinned panel, with the
      same fade-through swap as the desktop takeover. */
@@ -698,8 +706,8 @@ html.js.scrolly .member-view.fading{opacity:0}
 <footer>
 <div class="wrap">
 <p class="foot-fresh">Data through Nov 03, 2026 — 2026 is partial. Full coverage dates in the methodology.</p>
-<details class="foot-coverage"><summary>Coverage end dates — 2026 is partial</summary><p>Data as of — committee money through Oct 14, 2026; individual / self-funding / topline through Oct 14, 2026; independent expenditures through Nov 03, 2026. 2026 is partial. Generated 2026-12-01 00:11 UTC.</p></details>
-<p>Data as of 2026-11-22. Source: FEC bulk filings (weball, pas2, committee master, independent-expenditure files) — see <a href="methodology/">Methodology</a>. Dataset md5: <code>5ab50a18f7b4030246ae3a44314c0dee</code>. Generated 2026-12-01 00:11 UTC.</p>
+<details class="foot-coverage"><summary>Coverage end dates — 2026 is partial</summary><p>Data as of — committee money through Oct 14, 2026; individual / self-funding / topline through Oct 14, 2026; independent expenditures through Nov 03, 2026. 2026 is partial. Generated 2026-12-01 02:31 UTC.</p></details>
+<p>Data as of 2026-11-22. Source: FEC bulk filings (weball, pas2, committee master, independent-expenditure files) — see <a href="methodology/">Methodology</a>. Dataset md5: <code>5ab50a18f7b4030246ae3a44314c0dee</code>. Generated 2026-12-01 02:31 UTC.</p>
 <p>Next cycle: 2028. The Receipts is a voter guide for 2028 — every figure traces to an FEC filing, and the method for every column is written down in the methodology.</p>
 </div>
 </footer>
@@ -1350,45 +1358,6 @@ function measureMobilePins(){
   });
   graphic.setAttribute('data-state', current);
   if(tallest > 0) pin.style.setProperty('--member-pin-min', tallest + 'px');
-  placeMobileCards();
-}
-
-/* Where a pinned beat's card rests while its step runs: just under
-   the chart when it fits there, raised only as far as it must be to
-   stay whole on screen, never above the top bar. A card taller than
-   the screen below the top bar cannot rest anywhere: null, and it
-   scrolls through instead. */
-const CARD_GAP = 8, CARD_FOOT = 12;
-function cardRestTop(pinTop, pinBottom, viewportH, cardH){
-  if(cardH > viewportH - pinTop - CARD_FOOT) return null;
-  return Math.max(pinTop, Math.min(pinBottom + CARD_GAP, viewportH - cardH - CARD_FOOT));
-}
-
-/* How far a resting card may hang past its step's end, so it holds
-   its place until the step hands over at the viewport middle instead
-   of being pushed off while its step is still the current one. */
-function cardOverhang(restTop, cardH, viewportH){
-  return Math.max(0, Math.round(restTop + cardH - viewportH * 0.5));
-}
-
-const PINNED_BEATS = [['beat-waffle', '.waffles'], ['beat-stacked', '.beat-pin'], ['beat-member', '.beat-pin']];
-
-function placeMobileCards(){
-  const topbar = document.querySelector('.topbar');
-  const pinTop = topbar ? topbar.offsetHeight : 0;
-  const viewportH = (typeof window !== 'undefined' && window.innerHeight) || 800;
-  PINNED_BEATS.forEach(([beatId, pinSel])=>{
-    const beat = document.getElementById(beatId);
-    const pin = beat ? beat.querySelector(pinSel) : null;
-    if(!pin) return;
-    beat.querySelectorAll('.scrolly-step .card').forEach(card=>{
-      const rest = cardRestTop(pinTop, pinTop + pin.offsetHeight, viewportH, card.offsetHeight);
-      card.classList.toggle('resting', rest !== null);
-      if(rest === null) return;
-      card.style.setProperty('--card-top', Math.round(rest) + 'px');
-      card.style.setProperty('--card-overhang', cardOverhang(rest, card.offsetHeight, viewportH) + 'px');
-    });
-  });
 }
 
 /* Scrollama is the step logic; plain IntersectionObserver is only
