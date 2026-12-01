@@ -220,7 +220,8 @@ The points that matter for interpreting the numbers:
   inside unclassified, never dropped, and are flagged in `data_notes` wherever nonzero.
   The step reconciles each person against weball col 26; residuals it cannot explain are
   recorded, never forced (§8 items 17–18).
-- **All independent expenditures (`receipts/store/all_ie.py`; exact cents).** The same IE
+- **All independent expenditures (`dbt/models/money/all_ie_*.sql`; checks and report in
+  `receipts/store/all_ie.py`; exact cents).** The same IE
   files as the UDP pull, every registered committee. Dedup key (`spe_id`, `tran_id`):
   `tran_id` alone is unsound because different spenders reuse transaction IDs. The filter
   — registered committee plus identified candidate — is what removes the large volume of

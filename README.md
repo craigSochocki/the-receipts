@@ -52,8 +52,10 @@ python3 receipts/rebuild.py
 ```
 
 It runs the full pipeline in order — `build_roster` → `apply_fec_lookup`
-→ `build_store` → `run_history` → `models` (dbt) → `accepted_money` → `udp` → `self_funding` → `other_committees` (dbt) →
-`other_committees` (checks) → `all_ie` → `opposition` →
+→ `build_store` → `run_history` → `models` silver (dbt) → `square_one.derive` →
+`resolved_spending` → `other_committees` and `all_ie` (checks and reports) →
+`pro_israel` → `opposition` → `models` marts (dbt: accepted, UDP, self-funding,
+other-committee and all-IE money, then the marts) →
 `build_dataset` (merge → ranking → 2026, written once) → `primary_targets` →
 `verify_dataset` —
 and backs the current dataset up to
@@ -140,11 +142,12 @@ What each step does (each script documents its own rules in its header):
 - `store/other_committees.py` — re-derives corporate and AIPAC from the
   same rows as a cross-check against the baseline, and writes
   `data/intermediate/other_committees_diagnostics.json`.
-- `store/all_ie.py` — ALL independent expenditures 2022–2026 (every
-  registered committee, not just UDP), read from the store, plus top 5
-  committees per person;
-  writes `data/intermediate/all_ie_per_cycle.json` / `data/intermediate/all_ie.csv` /
-  `data/intermediate/all_ie_top_committees.json`.
+- `dbt/models/money/all_ie_*.sql` — ALL independent expenditures 2022–2026
+  (every registered committee, not just UDP) per candidate and cycle, per
+  person, and each person's five largest spenders.
+- `store/all_ie.py` — pins the current cycle's roster split and top
+  spenders against the baseline and writes the outside-spending report,
+  `data/intermediate/all_ie_per_cycle.json`.
 - `store/opposition.py` — UDP opposition credit, read from the store (exactly-one-backed
   rule); runs before the merge so its sanity check reads the current
   dataset.

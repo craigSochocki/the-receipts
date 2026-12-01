@@ -16,7 +16,14 @@ from receipts.square_one.corrected import API_CYCLES
 from receipts.store.other_committees import LAMB_CANDIDATE, LAMB_CYCLE
 
 LAYERS = {
-    'silver': ['--select', 'source:store', 'path:models/silver', '--exclude', 'source:gold'],
+    'silver': [
+        '--select',
+        'source:store',
+        'path:models/silver',
+        '--exclude',
+        'source:gold',
+        'path:models/money+',
+    ],
     'marts': ['--select', 'source:gold', 'path:models/money', 'path:models/marts'],
 }
 

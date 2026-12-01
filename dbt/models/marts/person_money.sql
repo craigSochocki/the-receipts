@@ -21,7 +21,7 @@ money as (
     join {{ ref('accepted_money_people') }} as accepted using (person_key)
     join {{ ref('udp_people') }} as udp using (person_key)
     join {{ ref('self_funding_people') }} as self_funding using (person_key)
-    join {{ source('gold', 'all_ie_people') }} as ie using (person_key)
+    join {{ ref('all_ie_people') }} as ie using (person_key)
     join {{ ref('other_committees_people') }} as committees using (person_key)
     left join credits using (person_key)
 )

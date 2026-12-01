@@ -1,5 +1,11 @@
 #!/usr/bin/env python3
-"""All independent expenditures by identified candidate, read from the store."""
+"""All-IE checks and the outside-spending report.
+
+The per-person outside-spending figures are in dbt (dbt/models/money/all_ie_*.sql); this step
+pins the current cycle's roster split and top spenders and UDP's cycle totals against the
+baseline, and writes data/intermediate/all_ie_per_cycle.json: exclusions, blank-ID
+attribution, per-cycle summaries and the roster career totals.
+"""
 
 from collections import defaultdict
 from typing import NamedTuple
@@ -8,7 +14,6 @@ from receipts.common.baseline import expected
 from receipts.common.log import log, run
 from receipts.common.settings import load_roster, settings
 from receipts.store.all_ie_report import blank_attribution_by_cycle, file_exclusions, write_report
-from receipts.store.gold import write_gold
 from receipts.store.ie_rows import (
     REPLACED,
     Expenditure,
@@ -154,72 +159,6 @@ def person_totals(person, totals):
     return {'support': career[0], 'oppose': career[1], 'total': career[2], 'by_cycle': by_cycle}
 
 
-def csv_row(person, found):
-    row = {'person_key': person['person_key'], 'full_name': person['full_name']}
-    if found is None:
-        return {
-            **row,
-            'fec_candidate_ids': '',
-            **dict.fromkeys(
-                [
-                    'all_ie_support_career',
-                    'all_ie_oppose_career',
-                    'all_ie_total_career',
-                    'all_ie_support_2026',
-                    'all_ie_oppose_2026',
-                    'all_ie_total_2026',
-                ],
-                '',
-            ),
-            'data_notes': 'No FEC candidate ID on file; not searchable in IE data.',
-        }
-    support, oppose, current_total = found['by_cycle'][settings().cycles.current]
-    return {
-        **row,
-        'fec_candidate_ids': ';'.join(Roster.ids(person)),
-        'all_ie_support_career': f'{dollars(found["support"]):.2f}',
-        'all_ie_oppose_career': f'{dollars(found["oppose"]):.2f}',
-        'all_ie_total_career': f'{dollars(found["total"]):.2f}',
-        'all_ie_support_2026': f'{dollars(support):.2f}',
-        'all_ie_oppose_2026': f'{dollars(oppose):.2f}',
-        'all_ie_total_2026': f'{dollars(current_total):.2f}',
-        'data_notes': (
-            ''
-            if found['total']
-            else f'No all-IE spending found in {"/".join(map(str, settings().cycles.ie))} IE files.'
-        ),
-    }
-
-
-def top_committees_for(person, totals):
-    """A person's top five spenders; a committee keeps the name from its largest total."""
-    ids = Roster.ids(person)
-    if not ids:
-        return None
-    combined = defaultdict(lambda: [0, 0, 0, '', 0])
-    for (candidate_id, _), committees in totals.by_committee.items():
-        if candidate_id not in ids:
-            continue
-        for (committee_id, name), (s, o, n) in committees.items():
-            entry = combined[committee_id]
-            entry[0] += s
-            entry[1] += o
-            entry[2] += n
-            if s + o > entry[4]:
-                entry[3], entry[4] = name, s + o
-    return [
-        {
-            'committee_id': committee_id,
-            'committee_name': entry[3],
-            'support': dollars(entry[0]),
-            'oppose': dollars(entry[1]),
-            'total': dollars(entry[0] + entry[1]),
-            'rows': entry[2],
-        }
-        for committee_id, entry in top_by_total(combined, 5)
-    ]
-
-
 TOP_SPENDERS_PINNED = 5
 
 
@@ -274,8 +213,6 @@ class OutsideSpending(NamedTuple):
     totals: CandidateTotals
     summaries: dict
     per_person: dict
-    top: dict
-    people: list
     by_candidate: list
 
 
@@ -290,28 +227,7 @@ def outside_spending(included, roster):
             for cycle in settings().cycles.ie
         },
         per_person=per_person,
-        top={p['person_key']: top_committees_for(p, totals) for p in roster.people},
-        people=[csv_row(p, per_person[p['person_key']]) for p in roster.people],
         by_candidate=per_candidate_entries(totals, roster),
-    )
-
-
-def write(spending):
-    people = spending.people
-    write_gold('all_ie_people', people, {c for c in people[0] if c.startswith('all_ie_')})
-    write_gold(
-        'all_ie_per_candidate_cycle',
-        [{k: v for k, v in e.items() if k != 'top_committees'} for e in spending.by_candidate],
-        {'all_ie_support', 'all_ie_oppose', 'all_ie_total', 'no_direction_amount'},
-    )
-    write_gold(
-        'all_ie_top_committees',
-        [
-            {'person_key': person_key, 'entry': n, **committee}
-            for person_key, committees in spending.top.items()
-            for n, committee in enumerate(committees or [])
-        ],
-        {'support', 'oppose', 'total'},
     )
 
 
@@ -328,7 +244,6 @@ def main():
     blank_diagnostic, collisions = blank_attribution_by_cycle(included, kept, roster)
     spending = outside_spending(included, roster)
     check_current_cycle(spending.summaries[settings().cycles.current])
-    write(spending)
     write_report(spending, roster, kept, exclusions, blank_diagnostic, collisions)
     for cycle in settings().cycles.ie:
         roster_targeted = spending.summaries[cycle]['roster_targeted']

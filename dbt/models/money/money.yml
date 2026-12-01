@@ -36,6 +36,19 @@ models:
     columns:
       - name: person_key
         data_tests: [unique, not_null]
+  - name: all_ie_rows
+    description: Every counted independent expenditure, in file order within each cycle.
+  - name: all_ie_per_candidate_cycle
+    description: Counted outside spending per candidate and cycle, roster or not.
+    data_tests:
+      - unique: {arguments: {column_name: "candidate_id || '/' || cycle"}}
+  - name: all_ie_people
+    description: Each roster person's outside spending, IE cycles and current cycle.
+    columns:
+      - name: person_key
+        data_tests: [unique, not_null]
+  - name: all_ie_top_committees
+    description: Each roster person's five largest outside spenders.
 
 unit_tests:
   - name: kept_id_prefers_the_record_then_the_chamber_in_the_committee_master
@@ -407,3 +420,63 @@ unit_tests:
         - {person_key: P, entry: 0, cycle: 2022, candidate_id: H1, party_committees: 5, labor_pacs: 0, earmark_party_committees: null, earmark_labor_pacs: null}
         - {person_key: P, entry: 1, cycle: 2024, candidate_id: S1, party_committees: 0, labor_pacs: 0, earmark_party_committees: 30, earmark_labor_pacs: null}
         - {person_key: P, entry: 2, cycle: 2024, candidate_id: H1, party_committees: 0, labor_pacs: 100, earmark_party_committees: null, earmark_labor_pacs: null}
+
+  - name: all_ie_sums_support_and_oppose_apart_and_counts_blank_direction_in_total_only
+    description: >
+      Support and oppose are summed apart across IDs; a blank direction counts in the total
+      only; the current cycle stands alone; a person with no FEC ID is not searchable.
+    model: all_ie_people
+    overrides:
+      vars: {ie_cycles: [2022, 2024, 2026], current_cycle: 2026}
+    given:
+      - input: source('store', 'people')
+        rows:
+          - {person_key: P, full_name: P, roster_position: 0}
+          - {person_key: Q, full_name: Q, roster_position: 1}
+          - {person_key: N, full_name: N, roster_position: 2}
+      - input: source('store', 'person_candidate_ids')
+        rows:
+          - {person_key: P, candidate_id: H1, position: 0}
+          - {person_key: P, candidate_id: S1, position: 1}
+          - {person_key: Q, candidate_id: H2, position: 0}
+      - input: ref('all_ie_per_candidate_cycle')
+        rows:
+          - {candidate_id: H1, cycle: 2024, all_ie_support: 10000, all_ie_oppose: 0, all_ie_total: 10000}
+          - {candidate_id: S1, cycle: 2026, all_ie_support: 0, all_ie_oppose: 4000, all_ie_total: 4000}
+          - {candidate_id: H1, cycle: 2026, all_ie_support: 0, all_ie_oppose: 0, all_ie_total: 500}
+    expect:
+      rows:
+        - {person_key: P, all_ie_support_career: 10000, all_ie_oppose_career: 4000, all_ie_total_career: 14500, all_ie_support_2026: 0, all_ie_total_2026: 4500, data_notes: ''}
+        - {person_key: Q, all_ie_support_career: 0, all_ie_oppose_career: 0, all_ie_total_career: 0, all_ie_support_2026: 0, all_ie_total_2026: 0, data_notes: 'No all-IE spending found in 2022/2024/2026 IE files.'}
+        - {person_key: N, all_ie_support_career: null, all_ie_oppose_career: null, all_ie_total_career: null, all_ie_support_2026: null, all_ie_total_2026: null, data_notes: 'No FEC candidate ID on file; not searchable in IE data.'}
+
+  - name: top_spenders_group_across_ids_keep_the_largest_name_and_stop_at_five
+    description: >
+      A committee's spending groups across the person's IDs and cycles and keeps the name from
+      its largest candidate-cycle; ties keep file order; only the top five are listed.
+    model: all_ie_top_committees
+    given:
+      - input: source('store', 'people')
+        rows:
+          - {person_key: P, full_name: P, roster_position: 0}
+      - input: source('store', 'person_candidate_ids')
+        rows:
+          - {person_key: P, candidate_id: H1, position: 0}
+          - {person_key: P, candidate_id: S1, position: 1}
+      - input: ref('all_ie_rows')
+        rows:
+          - {position: 1, spender_id: C9, spender_name: Small Name, candidate_id: H1, cycle: 2022, direction: O, cents: 5000}
+          - {position: 2, spender_id: C1, spender_name: C1, candidate_id: H1, cycle: 2024, direction: S, cents: 100}
+          - {position: 3, spender_id: C2, spender_name: C2, candidate_id: H1, cycle: 2024, direction: S, cents: 200}
+          - {position: 4, spender_id: C3, spender_name: C3, candidate_id: H1, cycle: 2024, direction: S, cents: 300}
+          - {position: 5, spender_id: C4, spender_name: C4, candidate_id: H1, cycle: 2024, direction: S, cents: 400}
+          - {position: 6, spender_id: C5, spender_name: C5, candidate_id: H1, cycle: 2024, direction: S, cents: 400}
+          - {position: 7, spender_id: C6, spender_name: C6, candidate_id: H1, cycle: 2024, direction: S, cents: 600}
+          - {position: 8, spender_id: C9, spender_name: BIG NAME, candidate_id: S1, cycle: 2024, direction: O, cents: 7000}
+    expect:
+      rows:
+        - {person_key: P, entry: 0, committee_id: C9, committee_name: BIG NAME, support: 0, oppose: 12000, total: 12000, rows: 2}
+        - {person_key: P, entry: 1, committee_id: C6, committee_name: C6, support: 600, oppose: 0, total: 600, rows: 1}
+        - {person_key: P, entry: 2, committee_id: C4, committee_name: C4, support: 400, oppose: 0, total: 400, rows: 1}
+        - {person_key: P, entry: 3, committee_id: C5, committee_name: C5, support: 400, oppose: 0, total: 400, rows: 1}
+        - {person_key: P, entry: 4, committee_id: C3, committee_name: C3, support: 300, oppose: 0, total: 300, rows: 1}
