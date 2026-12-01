@@ -6,6 +6,8 @@ import tempfile
 import threading
 import time
 import urllib.request
+from contextlib import contextmanager
+from dataclasses import dataclass
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -186,26 +188,57 @@ async () => {
 """
 
 
-def run_mobile_story_check(story_path, reduced=False):
-    """Scroll the Story page at a phone width; the layout it found."""
+@dataclass(frozen=True)
+class Phone:
+    """A phone the story is scrolled on. The tag marks its check labels;
+    the Chromium phone's is empty, so its labels read as they always have."""
+
+    tag: str
+    engine: str
+    device: str | None = None
+
+    def page_options(self, playwright):
+        if self.device is None:
+            return {'viewport': {'width': 390, 'height': 844}}
+        options = dict(playwright.devices[self.device])
+        options.pop('default_browser_type', None)
+        return options
+
+
+# Playwright's WebKit is Safari's engine with the iPhone's viewport,
+# touch, pixel ratio and user agent, not iOS Safari itself: it has no
+# address bar, so the resize check below stands in for one, and a pass
+# on a real iPhone stays the final word.
+CHROMIUM_PHONE = Phone('', 'chromium')
+WEBKIT_IPHONE = Phone(' [WebKit iPhone 15]', 'webkit', 'iPhone 15')
+
+
+@contextmanager
+def phone_tab(phone):
+    """A fresh page on the phone, closed with its browser."""
     from playwright.sync_api import sync_playwright
 
     with sync_playwright() as playwright:
-        browser = playwright.chromium.launch()
+        browser = getattr(playwright, phone.engine).launch()
         try:
-            tab = browser.new_page(viewport={'width': 390, 'height': 844})
-            errors = []
-            tab.on('pageerror', lambda error: errors.append(str(error)))
-            if reduced:
-                tab.emulate_media(reduced_motion='reduce')
-            tab.goto(story_path.resolve().as_uri())
-            tab.wait_for_timeout(600)
-            result = tab.evaluate(MOBILE_STORY_JS)
-            if errors:
-                raise RuntimeError(f'page errors: {errors}')
-            return result
+            yield browser.new_page(**phone.page_options(playwright))
         finally:
             browser.close()
+
+
+def run_mobile_story_check(story_path, reduced=False, phone=CHROMIUM_PHONE):
+    """Scroll the Story page at a phone width; the layout it found."""
+    with phone_tab(phone) as tab:
+        errors = []
+        tab.on('pageerror', lambda error: errors.append(str(error)))
+        if reduced:
+            tab.emulate_media(reduced_motion='reduce')
+        tab.goto(story_path.resolve().as_uri())
+        tab.wait_for_timeout(600)
+        result = tab.evaluate(MOBILE_STORY_JS)
+        if errors:
+            raise RuntimeError(f'page errors: {errors}')
+        return result
 
 
 def steps_exactly_once(found):
@@ -216,44 +249,53 @@ def steps_exactly_once(found):
 
 def mobile_story_layout(audit, site):
     """mobile story layout (pinned charts with motion, stacked without)"""
+    phone_story_layout(audit, site, CHROMIUM_PHONE)
+
+
+def mobile_story_layout_webkit(audit, site):
+    """mobile story layout under WebKit with the iPhone 15 profile"""
+    phone_story_layout(audit, site, WEBKIT_IPHONE)
+
+
+def phone_story_layout(audit, site, phone):
     try:
-        pinned = run_mobile_story_check(site.story.path)
-        stacked = run_mobile_story_check(site.story.path, reduced=True)
+        pinned = run_mobile_story_check(site.story.path, phone=phone)
+        stacked = run_mobile_story_check(site.story.path, reduced=True, phone=phone)
     except Exception as e:  # noqa: BLE001 - report as a failed check
-        audit.check('mobile story layout', False, str(e)[:2000])
+        audit.check(f'mobile story layout{phone.tag}', False, str(e)[:2000])
         return
     audit.check(
-        'mobile story: the pinned mode engages at phone width, not the desktop takeover',
+        f'mobile story{phone.tag}: the pinned mode engages at phone width, not the desktop takeover',
         pinned['mscrolly'] and not pinned['scrolly'],
     )
     audit.check(
-        'mobile story: every step appears exactly once (pinned)',
+        f'mobile story{phone.tag}: every step appears exactly once (pinned)',
         steps_exactly_once(pinned),
         f'{len(pinned["steps"])} steps',
     )
     audit.check(
-        'mobile story: no two visible step cards overlap while scrolling (pinned)',
+        f'mobile story{phone.tag}: no two visible step cards overlap while scrolling (pinned)',
         pinned['overlaps'] == 0,
         f'{pinned["overlaps"]} overlapping pairs',
     )
     audit.check(
-        'mobile story: reduced motion keeps the stacked layout — no pin, no takeover',
+        f'mobile story{phone.tag}: reduced motion keeps the stacked layout — no pin, no takeover',
         not stacked['mscrolly'] and not stacked['scrolly'] and stacked['wafflePos'] == 'static',
         f'mscrolly {stacked["mscrolly"]}, waffle position {stacked["wafflePos"]}',
     )
     audit.check(
-        'mobile story: every step appears exactly once (stacked)',
+        f'mobile story{phone.tag}: every step appears exactly once (stacked)',
         steps_exactly_once(stacked),
         f'{len(stacked["steps"])} steps',
     )
     worst = max(stacked['steps'], key=lambda s: s['stepH'] - s['cardH'])
     audit.check(
-        'mobile story: no step is taller than its card plus slack (stacked)',
+        f'mobile story{phone.tag}: no step is taller than its card plus slack (stacked)',
         worst['stepH'] <= worst['cardH'] + 64,
         f'worst: {worst["step"]} step {worst["stepH"]}px vs card {worst["cardH"]}px',
     )
     audit.check(
-        'mobile story: no two visible step cards overlap while scrolling (stacked)',
+        f'mobile story{phone.tag}: no two visible step cards overlap while scrolling (stacked)',
         stacked['overlaps'] == 0,
         f'{stacked["overlaps"]} overlapping pairs',
     )
@@ -397,28 +439,35 @@ async () => {
 
 def run_story_scrub_checks(story_path):
     """Scroll the Story page on desktop and phone widths; what the scrub showed."""
+    return run_desktop_scrub(story_path), run_phone_scrub(story_path, CHROMIUM_PHONE)
+
+
+def run_desktop_scrub(story_path):
     from playwright.sync_api import sync_playwright
 
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch()
         try:
             tab = browser.new_page(viewport={'width': 1280, 'height': 900})
-            errors = []
-            tab.on('pageerror', lambda error: errors.append(str(error)))
-            tab.goto(story_path.resolve().as_uri())
-            tab.wait_for_timeout(700)
-            desktop = tab.evaluate(STORY_SCRUB_DESKTOP_JS)
-            tab.close()
-            tab = browser.new_page(viewport={'width': 390, 'height': 844})
-            tab.on('pageerror', lambda error: errors.append(str(error)))
-            tab.goto(story_path.resolve().as_uri())
-            tab.wait_for_timeout(700)
-            mobile = tab.evaluate(STORY_SCRUB_MOBILE_JS)
-            if errors:
-                raise RuntimeError(f'page errors: {errors}')
-            return desktop, mobile
+            return scrub_on(tab, story_path, STORY_SCRUB_DESKTOP_JS)
         finally:
             browser.close()
+
+
+def run_phone_scrub(story_path, phone):
+    with phone_tab(phone) as tab:
+        return scrub_on(tab, story_path, STORY_SCRUB_MOBILE_JS)
+
+
+def scrub_on(tab, story_path, script):
+    errors = []
+    tab.on('pageerror', lambda error: errors.append(str(error)))
+    tab.goto(story_path.resolve().as_uri())
+    tab.wait_for_timeout(700)
+    result = tab.evaluate(script)
+    if errors:
+        raise RuntimeError(f'page errors: {errors}')
+    return result
 
 
 def segments_complete_at_centre(desktop):
@@ -473,7 +522,17 @@ def story_scrub(audit, site):
         desktop['backTop']['pfill'] == 0 and desktop['backTop']['fon'] == 0,
         f'pfill {desktop["backTop"]["pfill"]}, fon {desktop["backTop"]["fon"]}',
     )
-    story_scrub_mobile(audit, mobile)
+    story_scrub_mobile(audit, mobile, CHROMIUM_PHONE)
+
+
+def story_scrub_webkit(audit, site):
+    """story scrub (phone) under WebKit with the iPhone 15 profile"""
+    try:
+        mobile = run_phone_scrub(site.story.path, WEBKIT_IPHONE)
+    except Exception as e:  # noqa: BLE001 - report as a failed check
+        audit.check(f'story scrub (phone){WEBKIT_IPHONE.tag}', False, str(e)[:2000])
+        return
+    story_scrub_mobile(audit, mobile, WEBKIT_IPHONE)
 
 
 def pin_in_view(pin, topbar, vh):
@@ -498,29 +557,29 @@ def sweep_complete_at_centre(shown, total):
     return shown >= 0.99 * total
 
 
-def story_scrub_mobile(audit, m):
+def story_scrub_mobile(audit, m, phone):
     """story scrub (phone): the pinned charts complete in view"""
     audit.check(
-        'story scrub (phone): the pinned mode is running and the waffle starts empty',
+        f'story scrub (phone){phone.tag}: the pinned mode is running and the waffle starts empty',
         m['mscrolly'] and m['top']['pfill'] == 0,
         f'mscrolly {m["mscrolly"]}, top {m["top"]["pfill"]}',
     )
     audit.check(
-        'story scrub (phone): the waffle pins under the top bar and stays pinned',
+        f'story scrub (phone){phone.tag}: the waffle pins under the top bar and stays pinned',
         pin_in_view(m['partyCentre']['pin'], m['topbar'], m['vh'])
         and abs(m['pinLater']['top'] - m['partyCentre']['pin']['top']) <= 2,
         f'pin top {m["partyCentre"]["pin"]["top"]} then {m["pinLater"]["top"]}, '
         f'top bar bottom {m["topbar"]["bottom"]}',
     )
     audit.check(
-        'story scrub (phone): the party sweep is partial at the quarter, complete at the centre',
+        f'story scrub (phone){phone.tag}: the party sweep is partial at the quarter, complete at the centre',
         0 < m['partyQuarter']['pfill'] < m['partyQuarter']['party']
         and sweep_complete_at_centre(m['partyCentre']['pfill'], m['partyCentre']['party']),
         f'quarter {m["partyQuarter"]["pfill"]}, centre {m["partyCentre"]["pfill"]}'
         f' of {m["partyCentre"]["party"]}',
     )
     audit.check(
-        "story scrub (phone): the flag overlay completes at the flag step's centre",
+        f"story scrub (phone){phone.tag}: the flag overlay completes at the flag step's centre",
         m['flagCentre']['pfill'] == m['flagCentre']['party']
         and sweep_complete_at_centre(m['flagCentre']['fon'], m['flagCentre']['flagged']),
         f'{m["flagCentre"]["fon"]} of {m["flagCentre"]["flagged"]} flagged',
@@ -528,35 +587,117 @@ def story_scrub_mobile(audit, m):
     card = m['flagQuarter']['card']
     visible = min(card['bottom'], m['vh']) - max(card['top'], m['flagQuarter']['pin']['bottom'])
     audit.check(
-        'story scrub (phone): the flag sweep plays while its card is readable below the pin',
+        f'story scrub (phone){phone.tag}: the flag sweep plays while its card is readable below the pin',
         0 < m['flagQuarter']['fon'] < m['flagQuarter']['flagged'] and visible >= 150,
         f'fon {m["flagQuarter"]["fon"]} of {m["flagQuarter"]["flagged"]}, '
         f'{visible:.0f}px of the card below the pin',
     )
     audit.check(
-        "story scrub (phone): the stacked segments complete at the last step's centre, bars pinned",
+        f"story scrub (phone){phone.tag}: the stacked segments complete at the last step's centre, bars pinned",
         mobile_segments_at_centre(m) and pin_in_view(m['indivCentre']['pin'], m['topbar'], m['vh']),
         f'aipac {m["indivCentre"]["aipac"]}, corp {m["indivCentre"]["corp"]}, '
         f'rest {m["indivCentre"]["rest"]}',
     )
     audit.check(
-        'story scrub (phone): the member panel pins across its beat, ending on the zoom view',
+        f'story scrub (phone){phone.tag}: the member panel pins across its beat, ending on the zoom view',
         abs(m['memberLast']['top'] - m['memberFirst']['top']) <= 2
         and m['memberLast']['state'] == 'member_zoom',
         f'pin top {m["memberFirst"]["top"]} then {m["memberLast"]["top"]}, '
         f'state {m["memberLast"]["state"]}',
     )
     audit.check(
-        'story scrub (phone): past the beat the waffle releases and the next beat renders',
+        f'story scrub (phone){phone.tag}: past the beat the waffle releases and the next beat renders',
         abs(m['releaseLater']['top'] - (m['release']['pin']['top'] - 300)) <= 3
         and 0 <= m['release']['row']['top'] < m['vh'],
         f'pin top {m["release"]["pin"]["top"]} then {m["releaseLater"]["top"]}, '
         f'ranked row top {m["release"]["row"]["top"]}',
     )
     audit.check(
-        'story scrub (phone): scrolling back to the top reverses it exactly',
+        f'story scrub (phone){phone.tag}: scrolling back to the top reverses it exactly',
         m['backTop']['pfill'] == 0 and m['backTop']['fon'] == 0,
         f'pfill {m["backTop"]["pfill"]}, fon {m["backTop"]["fon"]}',
+    )
+
+
+# The iOS address bar collapses and returns mid-scroll, resizing the
+# viewport under the reader; the step heights and pins re-measure on
+# resize. Standing mid-beat with steps above, the reader must stay on
+# the same step with the chart still pinned. The toolbar height is an
+# approximation, not a measured figure.
+ADDRESS_BAR_PX = 80
+RESIZE_STEP = 'stacked_corp'
+
+SCROLL_TO_STEP_CENTRE_JS = r"""
+id => {
+  document.documentElement.style.scrollBehavior = 'auto';
+  const el = document.querySelector('.scrolly-step[data-step="' + id + '"]');
+  const r = el.getBoundingClientRect();
+  window.scrollTo(0, r.top + window.scrollY + r.height * 0.5 - window.innerHeight * 0.5);
+}
+"""
+
+RESIZE_PROBE_JS = r"""
+() => {
+  const pin = document.querySelector('#beat-stacked .beat-pin').getBoundingClientRect();
+  const active = document.querySelector('.scrolly-step.active');
+  return {
+    step: active ? active.getAttribute('data-step') : null,
+    pin: {top: pin.top, bottom: pin.bottom},
+    topbar: {bottom: document.querySelector('.topbar').getBoundingClientRect().bottom},
+    vh: window.innerHeight,
+  };
+}
+"""
+
+
+def run_address_bar_resize(story_path, phone):
+    """Stand mid-beat, then grow and shrink the viewport as the address
+    bar would; the step and pin after each change."""
+    with phone_tab(phone) as tab:
+        errors = []
+        tab.on('pageerror', lambda error: errors.append(str(error)))
+        tab.goto(story_path.resolve().as_uri())
+        tab.wait_for_timeout(700)
+        tab.evaluate(SCROLL_TO_STEP_CENTRE_JS, RESIZE_STEP)
+        tab.wait_for_timeout(350)
+        width, height = tab.viewport_size['width'], tab.viewport_size['height']
+        states = [tab.evaluate(RESIZE_PROBE_JS)]
+        for resized in (height + ADDRESS_BAR_PX, height):
+            tab.set_viewport_size({'width': width, 'height': resized})
+            tab.wait_for_timeout(350)
+            states.append(tab.evaluate(RESIZE_PROBE_JS))
+        if errors:
+            raise RuntimeError(f'page errors: {errors}')
+        return states
+
+
+def holds_step_and_pin(states):
+    first = states[0]
+    return all(
+        state['step'] == RESIZE_STEP
+        and pin_in_view(state['pin'], state['topbar'], state['vh'])
+        and abs(state['pin']['top'] - first['pin']['top']) <= 2
+        for state in states
+    )
+
+
+def address_bar_resize(audit, site):
+    """address-bar resize under WebKit: same step, chart still pinned"""
+    label = (
+        f'story scrub (phone){WEBKIT_IPHONE.tag}: '
+        'an address-bar resize keeps the step and the pinned chart'
+    )
+    try:
+        states = run_address_bar_resize(site.story.path, WEBKIT_IPHONE)
+    except Exception as e:  # noqa: BLE001 - report as a failed check
+        audit.check(label, False, str(e)[:2000])
+        return
+    audit.check(
+        label,
+        holds_step_and_pin(states),
+        '; '.join(
+            f'height {s["vh"]}: step {s["step"]}, pin top {s["pin"]["top"]:.0f}' for s in states
+        ),
     )
 
 

@@ -11,12 +11,15 @@ from receipts.site.checks.data import coverage_stamp, data_round_trip, oppositio
 from receipts.site.checks.figures import no_typed_figures
 from receipts.site.checks.page import Site
 from receipts.site.checks.runtime import (
+    address_bar_resize,
     deterministic,
     javascript_parses,
     mobile_story_layout,
+    mobile_story_layout_webkit,
     runtime_smoke_test,
     served_page,
     story_scrub,
+    story_scrub_webkit,
 )
 from receipts.site.checks.static import static_story_and_table
 from receipts.validate.audit import Audit
@@ -37,6 +40,14 @@ SECTIONS = [
     deterministic,
 ]
 
+# Safari's engine, run only when asked: CI installs WebKit and passes
+# --webkit; a rebaseline's verify, local or the weekly refresh, skips them.
+WEBKIT_SECTIONS = [
+    mobile_story_layout_webkit,
+    story_scrub_webkit,
+    address_bar_resize,
+]
+
 
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
@@ -54,7 +65,8 @@ def main(argv=None):
     for page in site.pages():
         audit.check(f'no unreplaced placeholders ({page.kind})', '%%' not in page.html)
     skipped = {served_page} if '--skip-serve' in argv else set()
-    for section in SECTIONS:
+    sections = SECTIONS + (WEBKIT_SECTIONS if '--webkit' in argv else [])
+    for section in sections:
         if section not in skipped:
             section(audit, site)
     audit.finish(
