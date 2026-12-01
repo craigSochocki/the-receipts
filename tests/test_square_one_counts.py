@@ -14,6 +14,7 @@ an unlinked candidate ID, so the API money is unattributed.
 import json
 from pathlib import Path
 
+import dataset_fixture
 import pytest
 
 from receipts.square_one import (
@@ -46,7 +47,7 @@ def _load_json(path):
 
 def _assemble():
     """Every derivation input the counts need, from the pinned snapshot and evidence."""
-    people = roster.load_roster(ROOT / 'congress-money-tracker.json')
+    people = dataset_fixture.load_roster(ROOT / 'congress-money-tracker.json')
     weball = money.derive_weball(BULK, CAREER)
     records = roster.load_dedup_applied(ROOT / 'data' / 'source' / 'dedup-applied.json')
     assert money.check_dedup_record(weball, records) == []

@@ -13,6 +13,7 @@ config.yaml via settings(); the derivation core takes them as arguments.
 """
 
 import argparse
+import csv
 import json
 import time
 from pathlib import Path
@@ -46,10 +47,15 @@ def _step(name: str, started: float) -> None:
     print(f'[{time.time() - started:6.1f}s] {name}', flush=True)
 
 
-def derive_money(root, bulk, cycles, ie_cycles, aipac, overrides, started):
-    """Roster, weball + dedup, committee money, transfer dedup."""
-    _step('roster + weball', started)
-    people = roster.load_roster(root / 'congress-money-tracker.json')
+def pro_israel_ids() -> frozenset[str]:
+    """The listed pro-Israel committees whose pas2 money is the pro-Israel PAC base."""
+    with open(settings().paths.pro_israel_pacs, newline='') as f:
+        return frozenset(row['committee_id'] for row in csv.DictReader(f))
+
+
+def derive_money(root, people, bulk, cycles, ie_cycles, aipac, overrides, started):
+    """Weball + dedup, committee money, transfer dedup."""
+    _step('weball', started)
     weball = money.derive_weball(bulk, cycles)
     records = roster.load_dedup_applied(root / 'data' / 'source' / 'dedup-applied.json')
     records = [r for r in records if r['cycle'] in cycles]
@@ -59,7 +65,9 @@ def derive_money(root, bulk, cycles, ie_cycles, aipac, overrides, started):
     adjusted, differing = money.apply_dedup(weball, records)
 
     _step('committee money', started)
-    committee_money, cm_stats = money.derive_committee_money(bulk, cycles, aipac, overrides)
+    committee_money, cm_stats = money.derive_committee_money(
+        bulk, cycles, aipac, overrides, pro_israel_ids()
+    )
     rollup = money.rollup_person_cycle(adjusted, committee_money, people, cycles)
 
     _step('transfer dedup', started)
@@ -189,13 +197,15 @@ def derive_counts(money_data, corrected, udp_support, all_ie, opp_credits, bulk,
     return all_counts
 
 
-def run(root: Path, out_path: Path, cycles: list[int], ie_cycles: list[int]) -> dict:
-    """The full derivation. Returns the dict written to `out_path`."""
+def run(
+    root: Path, people: list[dict], out_path: Path, cycles: list[int], ie_cycles: list[int]
+) -> dict:
+    """The full derivation over `people`. Returns the dict written to `out_path`."""
     started = time.time()
     bulk = root / 'data' / 'raw'
     aipac = settings().committees.aipac_pac
     udp = settings().committees.udp
-    money_data = derive_money(root, bulk, cycles, ie_cycles, aipac, _overrides(), started)
+    money_data = derive_money(root, people, bulk, cycles, ie_cycles, aipac, _overrides(), started)
     corrected, merge_report = derive_conduit(
         root, bulk, money_data['people'], money_data['person_of'], ie_cycles, started
     )
@@ -226,12 +236,7 @@ def run(root: Path, out_path: Path, cycles: list[int], ie_cycles: list[int]) -> 
     audit_passed, audit_line = audits.run_all(audit_results)
 
     _step('writing output', started)
-    # The career formula's pas2 base is read from the dataset here: the
-    # money test proves the derivation reproduces those figures to the
-    # cent from the bulk files, so the base is verified input, not a
-    # shortcut around the derivation. The counts above use the rollup
-    # directly and never touch the dataset.
-    pas2_per_cycle, pas2_career = variants.load_pas2_base(root / 'congress-money-tracker.json')
+    pas2_per_cycle, pas2_career = variants.pas2_base(money_data['committee_money'], people)
     career = {
         person['person_key']: variants.corrected_career_for_person(
             corrected, pas2_per_cycle, pas2_career, person['person_key']
@@ -284,6 +289,7 @@ def run_rebuild_step() -> None:
     span = settings().cycles
     output = run(
         root,
+        roster.tracked_roster(),
         root / 'data' / 'intermediate' / 'square_one' / 'derived.json',
         list(range(span.career_start, span.career_end + 1, 2)),
         list(span.udp),
@@ -314,7 +320,7 @@ def main() -> None:
         span = settings().cycles
         cycles = list(range(span.career_start, span.career_end + 1, 2))
         ie_cycles = list(span.udp)
-    output = run(root, out_path, cycles, ie_cycles)
+    output = run(root, roster.tracked_roster(), out_path, cycles, ie_cycles)
     print('counts:', json.dumps(output['counts'], indent=1))
     print('audits:', output['audits_line'])
     if not output['audits_passed']:

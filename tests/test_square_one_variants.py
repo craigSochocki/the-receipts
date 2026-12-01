@@ -3,6 +3,8 @@
 import json
 from pathlib import Path
 
+import dataset_fixture
+
 from receipts.square_one import conduit, roster, variants
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -19,7 +21,7 @@ def _load_json(path):
 
 def _direct_figures():
     """The conduit direct derivation, as in the conduit test."""
-    people = roster.load_roster(ROOT / 'congress-money-tracker.json')
+    people = dataset_fixture.load_roster(ROOT / 'congress-money-tracker.json')
     cand_to_person = roster.person_of(people)
     surnames = conduit.person_surnames(people)
     cm_by_cycle = {}
@@ -67,7 +69,9 @@ def test_corrected_career_totals_match_jfc_report():
     )
     figures = variants.corrected_figures(direct, jfc)
     seated = {p['person_key'] for p in people if p.get('chamber_120')}
-    pas2_per_cycle, pas2_career = variants.load_pas2_base(ROOT / 'congress-money-tracker.json')
+    pas2_per_cycle, pas2_career = dataset_fixture.load_pas2_base(
+        ROOT / 'congress-money-tracker.json'
+    )
     totals = variants.corrected_career_totals(figures, pas2_per_cycle, pas2_career, seated)
     # JFC variants report, the 535 seated in the 120th, career 2022+2024+2026.
     assert totals['aipac_a_cents'] == 8185005624

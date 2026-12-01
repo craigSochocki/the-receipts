@@ -33,7 +33,6 @@ COMPLEXITY_DEBT = {
     'square_one/derive.py:run': 11,
     'square_one/ie.py:derive_ie': 11,
     'square_one/money.py:_dedup_groups_for_person': 15,
-    'square_one/money.py:derive_committee_money': 13,
     'square_one/transfers.py:apply_transfer_dedup': 15,
     'square_one/transfers.py:shared_committee_groups': 13,
     'square_one/variants.py:combine_jfc': 12,

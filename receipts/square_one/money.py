@@ -92,65 +92,93 @@ def _is_voided_earmark(row: parsers.Pas2Row) -> bool:
     return row.is_earmark and row.amount_cents < 0
 
 
+def _new_stats() -> dict:
+    return dict.fromkeys(
+        (
+            'rows_read',
+            'rows_24k',
+            'voided_earmark_rows',
+            'voided_earmark_cents',
+            'dedup_dropped_rows',
+            'dedup_dropped_cents',
+            'unregistered_committee_rows',
+            'unregistered_committee_cents',
+            'blank_candidate_rows',
+            'blank_candidate_cents',
+        ),
+        0,
+    )
+
+
+def _exclusion(row: parsers.Pas2Row, registry: dict) -> str | None:
+    """Why a contribution row is not counted, or None when it is."""
+    if _is_voided_earmark(row):
+        return 'voided_earmark'
+    if row.committee_id not in registry:
+        return 'unregistered_committee'
+    if not row.candidate_id.strip():
+        return 'blank_candidate'
+    return None
+
+
+def _kept_rows(bulk_dir: Path, cycle: int, registry: dict, stats: dict) -> list[parsers.Pas2Row]:
+    """One cycle's counted contribution rows, each filing kept once."""
+    kept: dict[tuple, parsers.Pas2Row] = {}
+    dropped: list[parsers.Pas2Row] = []
+    for row in parsers.pas2_rows(bulk_dir, cycle):
+        stats['rows_read'] += 1
+        if row.transaction_type not in CONTRIBUTION_TYPES:
+            continue
+        stats['rows_24k'] += 1
+        reason = _exclusion(row, registry)
+        if reason is not None:
+            stats[f'{reason}_rows'] += 1
+            stats[f'{reason}_cents'] += row.amount_cents
+            continue
+        prior = kept.get(row.identity)
+        if prior is None:
+            kept[row.identity] = row
+        elif (row.is_memo, row.file_number) < (prior.is_memo, prior.file_number):
+            dropped.append(prior)
+            kept[row.identity] = row
+        else:
+            dropped.append(row)
+    stats['dedup_dropped_rows'] += len(dropped)
+    stats['dedup_dropped_cents'] += sum(r.amount_cents for r in dropped)
+    return list(kept.values())
+
+
+def _add(entry: dict, key: str, cents: int) -> None:
+    entry[key] = entry.get(key, 0) + cents
+
+
 def derive_committee_money(
-    bulk_dir: Path, cycles: list[int], aipac_id: str, overrides: dict
+    bulk_dir: Path,
+    cycles: list[int],
+    aipac_id: str,
+    overrides: dict,
+    pro_israel_ids: frozenset[str] = frozenset(),
 ) -> tuple[dict, dict]:
     """Counted pas2 money per (candidate_id, cycle), plus exclusion stats.
 
-    Returns ({(candidate_id, cycle): {class: cents, class_earmark: cents}},
-    stats). Rows from a committee missing from the same-cycle master are
-    dropped (the master join), and counted in the stats, never silently.
+    Returns ({(candidate_id, cycle): {class: cents, class_earmark: cents,
+    'pro_israel': cents}}, stats); 'pro_israel' totals the rows from the
+    listed pro-Israel committees, whatever their class. Rows from a
+    committee missing from the same-cycle master are dropped (the master
+    join), and counted in the stats, never silently.
     """
     counted: dict[tuple[str, int], dict[str, int]] = {}
-    stats = {
-        'rows_read': 0,
-        'rows_24k': 0,
-        'voided_earmark_rows': 0,
-        'voided_earmark_cents': 0,
-        'dedup_dropped_rows': 0,
-        'dedup_dropped_cents': 0,
-        'unregistered_committee_rows': 0,
-        'unregistered_committee_cents': 0,
-        'blank_candidate_rows': 0,
-        'blank_candidate_cents': 0,
-    }
+    stats = _new_stats()
     for cycle in cycles:
         registry = {r.committee_id: r for r in parsers.committee_rows(bulk_dir, cycle)}
-        kept: dict[tuple, parsers.Pas2Row] = {}
-        dropped: list[parsers.Pas2Row] = []
-        for row in parsers.pas2_rows(bulk_dir, cycle):
-            stats['rows_read'] += 1
-            if row.transaction_type not in CONTRIBUTION_TYPES:
-                continue
-            stats['rows_24k'] += 1
-            if _is_voided_earmark(row):
-                stats['voided_earmark_rows'] += 1
-                stats['voided_earmark_cents'] += row.amount_cents
-                continue
-            if row.committee_id not in registry:
-                stats['unregistered_committee_rows'] += 1
-                stats['unregistered_committee_cents'] += row.amount_cents
-                continue
-            if not row.candidate_id.strip():
-                stats['blank_candidate_rows'] += 1
-                stats['blank_candidate_cents'] += row.amount_cents
-                continue
-            prior = kept.get(row.identity)
-            if prior is None:
-                kept[row.identity] = row
-            elif (row.is_memo, row.file_number) < (prior.is_memo, prior.file_number):
-                dropped.append(prior)
-                kept[row.identity] = row
-            else:
-                dropped.append(row)
-        stats['dedup_dropped_rows'] += len(dropped)
-        stats['dedup_dropped_cents'] += sum(r.amount_cents for r in dropped)
-        for row in kept.values():
+        for row in _kept_rows(bulk_dir, cycle, registry, stats):
             kind = classify_committee(registry[row.committee_id], aipac_id, overrides)
             entry = counted.setdefault((row.candidate_id, cycle), {})
-            entry[kind] = entry.get(kind, 0) + row.amount_cents
+            _add(entry, kind, row.amount_cents)
             if row.is_earmark:
-                entry[f'{kind}_earmark'] = entry.get(f'{kind}_earmark', 0) + row.amount_cents
+                _add(entry, f'{kind}_earmark', row.amount_cents)
+            if row.committee_id in pro_israel_ids:
+                _add(entry, 'pro_israel', row.amount_cents)
     return counted, stats
 
 

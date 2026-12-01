@@ -4,6 +4,7 @@ import csv
 import json
 from pathlib import Path
 
+import dataset_fixture
 import pytest
 
 from receipts.square_one import audits, conduit, ie, money, opposition, roster, variants
@@ -23,7 +24,7 @@ def _load_json(path):
 
 def _full_derivation():
     """Conduit direct + JFC + IE + pas2 base, as the derive CLI will run them."""
-    people = roster.load_roster(ROOT / 'congress-money-tracker.json')
+    people = dataset_fixture.load_roster(ROOT / 'congress-money-tracker.json')
     cand_to_person = roster.person_of(people)
     surnames = conduit.person_surnames(people)
     cm_by_cycle = {}
@@ -50,7 +51,9 @@ def _full_derivation():
         JFC_DIR / 'jfc_attribution4.json', JFC_DIR / 'jfc_outflow_shares4.json'
     )
     figures = variants.corrected_figures(direct, jfc)
-    pas2_per_cycle, pas2_career = variants.load_pas2_base(ROOT / 'congress-money-tracker.json')
+    pas2_per_cycle, pas2_career = dataset_fixture.load_pas2_base(
+        ROOT / 'congress-money-tracker.json'
+    )
     weball = money.derive_weball(BULK, list(range(1980, 2027, 2)))
     ie_rows, _stats = ie.derive_ie(BULK, [2022, 2024, 2026], people, weball)
     ie_by_candidate = ie.per_candidate_cycle(ie_rows)
