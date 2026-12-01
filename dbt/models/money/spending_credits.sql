@@ -5,13 +5,7 @@
 -- name on a row with no ID). A backed ID belongs to the first person in roster order who
 -- lists it; otherwise the credit is marked as off the roster.
 with races as (
-    select spender_id, cycle, office, office_state as state, office_district as district,
-        election_type,
-        list_distinct(list(candidate_id) filter (direction = 'S' and candidate_id != ''))
-            as backed,
-        coalesce(sum(cents) filter (direction = 'O'), 0) as oppose_total
-    from {{ source('gold', 'resolved_spending') }}
-    group by spender_id, cycle, office, office_state, office_district, election_type
+    select * from {{ ref('spending_races') }}
 ),
 credited as (
     select *, backed[1] as backed_id from races where oppose_total > 0 and len(backed) = 1

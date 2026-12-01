@@ -49,6 +49,10 @@ models:
         data_tests: [unique, not_null]
   - name: all_ie_top_committees
     description: Each roster person's five largest outside spenders.
+  - name: spending_races
+    description: Each spender's backed candidates and opposition, race phase by race phase.
+  - name: opposition_uncredited
+    description: UDP's opposition credited to no one, with who it opposed.
   - name: spending_credits
     description: Opposition credit per spender and race under the UDP race rule.
   - name: opposition_credits
@@ -513,6 +517,12 @@ unit_tests:
           - {spender_id: U, row_order: 7, candidate_id: H8, candidate_name: 'RIVAL, Q', cycle: 2024, direction: O, cents: 700, office: H, office_state: NY, office_district: '17', election_type: P}
           - {spender_id: U, row_order: 8, candidate_id: H4, candidate_name: 'OFF, O', cycle: 2024, direction: S, cents: 100, office: H, office_state: NY, office_district: '18', election_type: P}
           - {spender_id: U, row_order: 9, candidate_id: H7, candidate_name: 'RIVAL, S', cycle: 2024, direction: O, cents: 400, office: H, office_state: NY, office_district: '18', election_type: P}
+      - input: ref('spending_races')
+        rows:
+          - {spender_id: U, cycle: 2024, office: H, state: NY, district: '16', election_type: P, backed: [H1], oppose_total: 975}
+          - {spender_id: U, cycle: 2024, office: H, state: NY, district: '16', election_type: G, backed: [], oppose_total: 300}
+          - {spender_id: U, cycle: 2024, office: H, state: NY, district: '17', election_type: P, backed: [H2, H3], oppose_total: 700}
+          - {spender_id: U, cycle: 2024, office: H, state: NY, district: '18', election_type: P, backed: [H4], oppose_total: 400}
       - input: source('store', 'people')
         rows:
           - {person_key: P1, full_name: P1, roster_position: 0}
@@ -565,3 +575,22 @@ unit_tests:
         - {person_key: P, entry: 1, cycle: 2022, pro_israel_pac: 9624746, pro_israel_ie_support: 0, pro_israel_opp_credit: 0}
         - {person_key: P, entry: 2, cycle: 2024, pro_israel_pac: 0, pro_israel_ie_support: 900, pro_israel_opp_credit: 40}
         - {person_key: P, entry: 3, cycle: 2026, pro_israel_pac: 123456, pro_israel_ie_support: 0, pro_israel_opp_credit: 0}
+
+  - name: races_list_backed_candidates_and_opposition_phase_by_phase
+    description: >
+      Each phase of a race stands alone; backed candidates are the IDs supported (blank IDs
+      never count); all opposition in the phase is summed, with or without an ID.
+    model: spending_races
+    given:
+      - input: source('gold', 'resolved_spending')
+        rows:
+          - {spender_id: U, candidate_id: H2, candidate_name: B, cycle: 2024, direction: S, cents: 1, office: H, office_state: NY, office_district: '16', election_type: P}
+          - {spender_id: U, candidate_id: H1, candidate_name: A, cycle: 2024, direction: S, cents: 1, office: H, office_state: NY, office_district: '16', election_type: P}
+          - {spender_id: U, candidate_id: '', candidate_name: C, cycle: 2024, direction: S, cents: 1, office: H, office_state: NY, office_district: '16', election_type: P}
+          - {spender_id: U, candidate_id: '', candidate_name: R, cycle: 2024, direction: O, cents: 25, office: H, office_state: NY, office_district: '16', election_type: P}
+          - {spender_id: U, candidate_id: H9, candidate_name: R, cycle: 2024, direction: O, cents: 900, office: H, office_state: NY, office_district: '16', election_type: P}
+          - {spender_id: U, candidate_id: H9, candidate_name: R, cycle: 2024, direction: O, cents: 300, office: H, office_state: NY, office_district: '16', election_type: G}
+    expect:
+      rows:
+        - {spender_id: U, cycle: 2024, district: '16', election_type: P, backed: [H1, H2], oppose_total: 925}
+        - {spender_id: U, cycle: 2024, district: '16', election_type: G, backed: [], oppose_total: 300}

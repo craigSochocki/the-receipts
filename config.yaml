@@ -65,7 +65,6 @@ paths:
   run_history: data/source/run_history.csv
   roster_facts: data/source/roster_facts.yaml
   primary_targets: data/intermediate/primary-targets.md
-  opposition_computed: data/intermediate/opposition-computed.json
 
 # Date of the pinned FEC snapshot the money came from; carried on every
 # dataset row.
