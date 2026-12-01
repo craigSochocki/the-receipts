@@ -24,6 +24,7 @@
   --rep-flagged:#e2aca6;
   --grey-dot:#c9c2b2;
   --flagged-seat:#171410;
+  --flagged-ring:transparent;
   --good:#3f6b4f;
   --radius:4px;
   --measure:660px;
@@ -47,6 +48,8 @@
     --rep-flagged:#eec4be;
     --grey-dot:#4a453a;
     --flagged-seat:#050404;
+    /* A near-black seat vanishes on dark paper: outline it. */
+    --flagged-ring:var(--ink-faint);
     --good:#8fc09e;
   }
 }
@@ -227,7 +230,7 @@ html.js.scrolly .scrolly-step.active .card{opacity:1}
 .waffle-grid i.d.flagged::after{background:var(--dem-full)}
 .waffle-grid i.r.flagged::after{background:var(--rep-full)}
 .waffle-grid i.i.flagged::after, .waffle-grid i.o.flagged::after{background:var(--paper)}
-.waffles[data-state="2"] .waffle-grid i.flagged{background:var(--flagged-seat)}
+.waffles[data-state="2"] .waffle-grid i.flagged{background:var(--flagged-seat); box-shadow:inset 0 0 0 1.5px var(--flagged-ring)}
 .waffles[data-state="2"] .waffle-grid i.flagged::after{opacity:1}
 .waffles[data-state="0"] .waffle-grid i.open,
 .waffles[data-state="1"] .waffle-grid i.open{background:transparent; box-shadow:inset 0 0 0 1px var(--hairline-strong)}
@@ -241,7 +244,7 @@ html.js.scrolly .scrolly-step.active .card{opacity:1}
 .waffles.scrubbing .waffle-grid i.r.p-fill{background:var(--rep-full)}
 .waffles.scrubbing .waffle-grid i.i.p-fill,
 .waffles.scrubbing .waffle-grid i.o.p-fill{background:var(--ink-faint)}
-.waffles.scrubbing .waffle-grid i.flagged.f-on{background:var(--flagged-seat)}
+.waffles.scrubbing .waffle-grid i.flagged.f-on{background:var(--flagged-seat); box-shadow:inset 0 0 0 1.5px var(--flagged-ring)}
 .waffles.scrubbing .waffle-grid i.flagged.f-on::after{opacity:1}
 
 /* ---------- legend dots ---------- */
@@ -256,7 +259,7 @@ html.js.scrolly .scrolly-step.active .card{opacity:1}
    with the party's colour in the centre. (The map legend keeps the
    tint dot: the map still fills dirty districts with the tint.) */
 #waffle-legend .dot.dem-flagged, #waffle-legend .dot.rep-flagged{
-  background:var(--flagged-seat); box-shadow:none; position:relative;
+  background:var(--flagged-seat); box-shadow:inset 0 0 0 1.5px var(--flagged-ring); position:relative;
 }
 #waffle-legend .dot.dem-flagged::after, #waffle-legend .dot.rep-flagged::after{
   content:""; position:absolute; left:50%; top:50%; width:42%; height:42%;
