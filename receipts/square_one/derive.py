@@ -293,8 +293,8 @@ def corrected_money_rows(output: dict) -> list[dict]:
     """The corrected figures as rows for the store, one per person and cycle covered.
 
     AIPAC and pro-Israel are Variant A (the headline), in cents; a NULL
-    means the derivation has no figure for that cycle, and the consumers
-    apply the same rule as receipts.square_one.corrected.
+    means the derivation has no figure for that cycle; the dbt money
+    models decide what that means in each cycle.
     """
     per_cycle = {_person_cycle(k): v for k, v in output['corrected_per_cycle'].items()}
     transfers_from = {_person_cycle(k): v for k, v in output['transfers_from_corrected'].items()}

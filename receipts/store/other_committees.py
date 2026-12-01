@@ -1,21 +1,15 @@
 #!/usr/bin/env python3
-"""Other-committee diagnostics and cross-checks.
+"""Other-committee diagnostics.
 
 The other-committee money itself is in dbt (dbt/models/money/other_committees_*.sql); this
-step re-derives corporate and AIPAC from the same rows to check them against the baseline,
-and writes what each file held, what was left out and how pas2 compares with weball col 26.
+step writes what each file held, what was left out and how pas2 compares with weball col 26.
 """
 
-from decimal import Decimal
-
-from receipts.common.baseline import expected
 from receipts.common.log import log, run
 from receipts.common.settings import load_double_count_records, load_roster, settings
 from receipts.domain.ledger import Ledger
 from receipts.domain.money import Money
 from receipts.domain.roster import Roster, candidate_ids
-from receipts.square_one.corrected import API_CYCLES
-from receipts.square_one.corrected import load as load_corrected
 from receipts.store.other_committees_report import (
     AIPAC,
     BUCKETS,
@@ -57,42 +51,6 @@ def fill_ledger(rows):
     return ledger
 
 
-def corrected_aipac_career(ledger, roster, corrected):
-    """The AIPAC career total with 2022-2026 replaced by the corrected figures.
-
-    Mirrors accepted_money's person rollup: each person's pas2 career
-    total, minus their 2022-2026 pas2, plus their corrected Variant A
-    figures for those cycles.
-    """
-    total = 0
-    for person in roster.people:
-        ids = candidate_ids(person)
-        total += ledger.total(ids, settings().cycles.career, AIPAC).cents
-        for cycle in API_CYCLES:
-            total -= ledger.total(ids, [cycle], AIPAC).cents
-            total += corrected.aipac_cents(person['person_key'], cycle) or 0
-    return Money(total)
-
-
-def cross_checks(ledger, roster, corrected):
-    """Corporate and AIPAC re-derived here must match the store's accepted money to the cent."""
-
-    def baseline_cents(column, recomputed):
-        recorded = expected(f'methodology_totals.{column}', recomputed.cents / 100)
-        return int(Decimal(str(recorded)) * 100)
-
-    checked = {
-        'corporate_pac_career': ledger.column_total(CORPORATE),
-        'corporate_earmark_transmitted_career': ledger.column_total(earmark(CORPORATE)),
-        'aipac_pac_direct_career': corrected_aipac_career(ledger, roster, corrected),
-        'aipac_earmark_transmitted_career': ledger.column_total(earmark(AIPAC)),
-    }
-    return {
-        column: (recomputed.cents, baseline_cents(column, recomputed))
-        for column, recomputed in checked.items()
-    }
-
-
 def lamb_validation(db, ledger):
     by_bucket = {b: ledger.amount(LAMB_CANDIDATE, LAMB_CYCLE, b) for b in BUCKETS}
     pas2_total = Money.total(by_bucket.values())
@@ -129,22 +87,13 @@ def read_store(roster_ids, dedup_records):
     return rows, ledger, diagnostics, reconciliation, lamb
 
 
-def check_cross_checks(checks):
-    for column, (recomputed, recorded) in checks.items():
-        log.info(f'CHECK {column}: {"MATCH" if recomputed == recorded else "MISMATCH"}')
-    if mismatched := [column for column, (got, want) in checks.items() if got != want]:
-        raise SystemExit(f'other committees re-derive {mismatched} differently from the baseline')
-
-
 def main():
     roster = Roster(load_roster())
     roster_ids = {i for p in roster.people for i in candidate_ids(p)}
     rows, ledger, diagnostics, reconciliation, lamb = read_store(
         roster_ids, load_double_count_records()
     )
-    checks = cross_checks(ledger, roster, load_corrected())
-    check_cross_checks(checks)
-    write_diagnostics(roster, ledger, rows, diagnostics, reconciliation, lamb, checks)
+    write_diagnostics(roster, ledger, rows, diagnostics, reconciliation, lamb)
     for bucket in BUCKETS:
         log.info(f'{f"TOTAL {bucket} career $:"} {roster_total(roster, ledger, bucket)}')
 

@@ -53,8 +53,8 @@ python3 receipts/rebuild.py
 
 It runs the full pipeline in order — `build_roster` → `apply_fec_lookup`
 → `build_store` → `run_history` → `models` silver (dbt) → `square_one.derive` →
-`resolved_spending` → `other_committees` (checks and report) and `all_ie` (filter
-report) → `models` marts (dbt: accepted, UDP, self-funding, other-committee,
+`resolved_spending` → `other_committees` and `all_ie` (diagnostic
+reports) → `models` marts (dbt: accepted, UDP, self-funding, other-committee,
 all-IE, opposition and pro-Israel money, then the marts) →
 `build_dataset` (merge → ranking → 2026, written once) → `primary_targets` →
 `verify_dataset` —
@@ -139,8 +139,8 @@ What each step does (each script documents its own rules in its header):
 - `dbt/models/money/other_committees_*.sql` — other-committee contributions
   per person per cycle and career (party, leadership, labor, trade,
   membership, cooperative, unclassified + earmark breakouts).
-- `store/other_committees.py` — re-derives corporate and AIPAC from the
-  same rows as a cross-check against the baseline, and writes
+- `store/other_committees.py` — the other-committee diagnostics: what
+  each file held, what was left out, and pas2 against weball col 26,
   `data/intermediate/other_committees_diagnostics.json`.
 - `dbt/models/money/all_ie_*.sql` — ALL independent expenditures 2022–2026
   (every registered committee, not just UDP) per candidate and cycle, per

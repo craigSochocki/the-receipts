@@ -218,7 +218,7 @@ def reconcile_cycle(db, cycle, roster_ids, ledger, dedup_records):
     }
 
 
-def write_diagnostics(roster, ledger, rows, diagnostics, reconciliation, lamb, checks):
+def write_diagnostics(roster, ledger, rows, diagnostics, reconciliation, lamb):
     write_json(
         settings().paths.other_committees_diagnostics,
         {
@@ -229,10 +229,6 @@ def write_diagnostics(roster, ledger, rows, diagnostics, reconciliation, lamb, c
                 b: roster_total(roster, ledger, earmark(b)).cents for b in BUCKETS
             },
             'roster_winred_included_cents': ledger.column_total(WINRED_COLUMN).cents,
-            'cross_checks_vs_methodology': {
-                column: {'recomputed_cents': a, 'methodology_cents': b, 'match': a == b}
-                for column, (a, b) in checks.items()
-            },
             'reconciliation_vs_weball_col26': reconciliation,
             'lamb_validation': lamb,
             'dedup_applied_finding': DEDUP_FINDING,

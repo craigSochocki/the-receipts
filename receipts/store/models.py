@@ -12,7 +12,7 @@ from receipts.common.settings import settings
 from receipts.domain.committee_classes import OTHER_COMMITTEE_CLASSES
 from receipts.domain.weball_double_counts import FINANCIAL_FIELDS
 from receipts.fec.weball import CandidateSummary
-from receipts.square_one.corrected import API_CYCLES
+from receipts.square_one.counts import API_CYCLES
 from receipts.store.other_committees import LAMB_CANDIDATE, LAMB_CYCLE
 from receipts.store.resolved_spending import listed_committees
 
