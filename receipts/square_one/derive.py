@@ -31,6 +31,7 @@ from receipts.square_one import (
     transfers,
     variants,
 )
+from receipts.store.gold import write_gold
 
 EVIDENCE = Path('data') / 'evidence'
 AUDIT_CYCLES = [2022, 2024, 2026]
@@ -283,6 +284,37 @@ def run(
     return output
 
 
+def _person_cycle(key: str) -> tuple[str, int]:
+    person_key, cycle = key.split('|')
+    return person_key, int(cycle)
+
+
+def corrected_money_rows(output: dict) -> list[dict]:
+    """The corrected figures as rows for the store, one per person and cycle covered.
+
+    AIPAC and pro-Israel are Variant A (the headline), in cents; a NULL
+    means the derivation has no figure for that cycle, and the consumers
+    apply the same rule as receipts.square_one.corrected.
+    """
+    per_cycle = {_person_cycle(k): v for k, v in output['corrected_per_cycle'].items()}
+    transfers_from = {_person_cycle(k): v for k, v in output['transfers_from_corrected'].items()}
+    transfers_to = {_person_cycle(k): v for k, v in output['transfers_to_corrected'].items()}
+    rows = []
+    for person_key, cycle in sorted(set(per_cycle) | set(transfers_from) | set(transfers_to)):
+        corrected = per_cycle.get((person_key, cycle))
+        rows.append(
+            {
+                'person_key': person_key,
+                'cycle': cycle,
+                'aipac_cents': corrected['aipac_a_cents'] if corrected else None,
+                'pro_israel_cents': corrected['pro_israel_a_cents'] if corrected else None,
+                'transfers_from_cents': transfers_from.get((person_key, cycle)),
+                'transfers_to_cents': transfers_to.get((person_key, cycle)),
+            }
+        )
+    return rows
+
+
 def run_rebuild_step() -> None:
     """The rebuild step: derive the corrected figures from the staged snapshot."""
     root = repo_root()
@@ -298,6 +330,7 @@ def run_rebuild_step() -> None:
     print('audits:', output['audits_line'])
     if not output['audits_passed']:
         raise SystemExit('audits failed')
+    write_gold('corrected_money', corrected_money_rows(output), set())
 
 
 def main() -> None:
