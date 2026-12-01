@@ -452,6 +452,22 @@ html.js.scrolly .member-view.fading{opacity:0}
   html.js.mscrolly .scrolly-step.active{opacity:1}
   html.js.mscrolly .scrolly-step .card{opacity:0}
   html.js.mscrolly .scrolly-step.active .card{opacity:1}
+  /* A pinned panel leaves room for the narration below it only if it
+     is compact: on a phone the bars are slimmer, each legend runs as
+     one wrapped line, and the member views' rows and chart are
+     shorter. The figures are all still there. */
+  html.js.mscrolly .beat-pin .stack-panel{margin-bottom:12px}
+  html.js.mscrolly .beat-pin .stack-panel:last-child{margin-bottom:0}
+  html.js.mscrolly .beat-pin .stacked{height:30px}
+  html.js.mscrolly .beat-pin .stack-legend{
+    display:flex; flex-wrap:wrap; gap:0 12px; margin-top:6px;
+    font-size:12.5px; line-height:1.5;
+  }
+  html.js.mscrolly .beat-pin .stack-legend li{margin:0}
+  html.js.mscrolly .beat-pin .swatch{width:10px; height:10px; margin-right:5px}
+  html.js.mscrolly .beat-pin .rank-row{padding:2px 0}
+  html.js.mscrolly .beat-pin .rank-name{font-size:13.5px}
+  html.js.mscrolly .beat-pin .trend{height:160px; padding-top:22px}
   /* Cards scroll under the pinned chart; a short fade below the
      chart lets their lines dissolve into its edge instead of being
      cut mid-line. */
