@@ -14,7 +14,6 @@ from receipts.square_one.corrected import (
     distribute,
     kept_candidate_id,
     load,
-    substitute_aipac,
     substitute_transfers,
 )
 
@@ -150,70 +149,6 @@ def _counted(entries):
     }
 
 
-def test_substitute_aipac_sets_the_kept_entry_and_zeroes_the_other():
-    corrected = Corrected(fake_output())
-    barr = person('B001282', ['H0KY06104', 'S6KY00286'])
-    counted = _counted(
-        {
-            ('H0KY06104', 2026): {'individual': 100, 'aipac_pac_direct': 500000},
-            ('S6KY00286', 2026): {'individual': 200, 'aipac_pac_direct': 0},
-            ('H0KY06104', 2024): {'aipac_pac_direct': 500000},
-        }
-    )
-    filed = {('H0KY06104', 2026), ('S6KY00286', 2026), ('H0KY06104', 2024)}
-    new_counted, new_filed = substitute_aipac(
-        counted, filed, [barr], [], corrected, COLUMNS, {'H0KY06104': 'H', 'S6KY00286': 'S'}
-    )
-    assert new_counted[('S6KY00286', 2026)]['aipac_pac_direct'] == Money(5235943)
-    assert new_counted[('H0KY06104', 2026)]['aipac_pac_direct'] == Money(0)
-    assert new_counted[('H0KY06104', 2026)]['individual'] == Money(100)
-    # 2024 has no corrected entry for Barr in the fixture, so it corrects to zero.
-    assert new_counted[('H0KY06104', 2024)]['aipac_pac_direct'] == Money(0)
-    # 2022 has a corrected entry but no counted row, so it gains one on the kept ID.
-    assert new_counted[('S6KY00286', 2022)]['aipac_pac_direct'] == Money(1910000)
-    assert new_filed == filed | {('S6KY00286', 2022)}
-
-
-def test_substitute_aipac_adds_a_missing_cycle_entry():
-    corrected = Corrected(fake_output())
-    hern = person('H001082', ['H8OK01157', 'S6OK04247'])
-    counted = _counted({('H8OK01157', 2024): {'individual': 100}})
-    filed = {('H8OK01157', 2024)}
-    new_counted, new_filed = substitute_aipac(
-        counted, filed, [hern], [], corrected, COLUMNS, {'H8OK01157': 'H', 'S6OK04247': 'S'}
-    )
-    assert ('S6OK04247', 2026) in new_counted
-    assert new_counted[('S6OK04247', 2026)]['aipac_pac_direct'] == Money(1000000)
-    assert new_counted[('S6OK04247', 2026)]['individual'] == Money(0)
-    assert ('S6OK04247', 2026) in new_filed
-
-
-def test_substitute_aipac_files_the_kept_id_when_it_carries_corrected_money():
-    # Barry Moore, 2022: the kept Senate ID has a counted row but no
-    # filing row, so without this the corrected money is dropped by
-    # accepted_by_person and vanishes from the dataset.
-    corrected = Corrected(fake_output())
-    moore = person('M001212', ['H8AL02171', 'S6AL00476'])
-    counted = _counted(
-        {
-            ('H8AL02171', 2022): {'aipac_pac_direct': 790000},
-            ('S6AL00476', 2022): {},
-        }
-    )
-    new_counted, new_filed = substitute_aipac(
-        counted,
-        {('H8AL02171', 2022)},
-        [moore],
-        [],
-        corrected,
-        COLUMNS,
-        {'H8AL02171': 'H', 'S6AL00476': 'S'},
-    )
-    assert new_counted[('S6AL00476', 2022)]['aipac_pac_direct'] == Money(2215000)
-    assert new_counted[('H8AL02171', 2022)]['aipac_pac_direct'] == Money(0)
-    assert ('S6AL00476', 2022) in new_filed
-
-
 def _finances(entries):
     def row(from_cents, to_cents):
         return CampaignFinances(
@@ -291,27 +226,6 @@ def test_a_shared_id_keeps_the_claimed_money_whichever_person_runs_first():
         finances = _finances({('H4MI08218', 2024): (17728821, 0)})
         new = substitute_transfers(finances, people, [], corrected, offices)
         assert new[('H4MI08218', 2024)].transfers_from_auth == Money(17728821)
-
-
-def test_substitute_aipac_creates_the_kept_row_when_only_the_other_id_filed():
-    # Barr, 2022: the kept Senate ID has no counted row; only the House
-    # ID filed. The corrected money gains a row on the kept ID instead
-    # of landing on the filing ID.
-    corrected = Corrected(fake_output())
-    barr = person('B001282', ['H0KY06104', 'S6KY00286'])
-    counted = _counted({('H0KY06104', 2022): {'aipac_pac_direct': 790000}})
-    new_counted, new_filed = substitute_aipac(
-        counted,
-        {('H0KY06104', 2022)},
-        [barr],
-        [],
-        corrected,
-        COLUMNS,
-        {'H0KY06104': 'H', 'S6KY00286': 'S'},
-    )
-    assert new_counted[('S6KY00286', 2022)]['aipac_pac_direct'] == Money(1910000)
-    assert new_counted[('H0KY06104', 2022)]['aipac_pac_direct'] == Money(0)
-    assert ('S6KY00286', 2022) in new_filed
 
 
 def test_api_cycles_are_2022_2024_2026():

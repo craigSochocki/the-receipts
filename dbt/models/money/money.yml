@@ -1,0 +1,153 @@
+version: 2
+
+models:
+  - name: accepted_kept_ids
+    data_tests:
+      - unique: {arguments: {column_name: "person_key || '/' || cycle"}}
+  - name: accepted_aipac_claims
+    description: A claim with no candidate ID, or two different claims on one ID and cycle, stops the build.
+    columns:
+      - name: candidate_id
+        data_tests: [not_null]
+  - name: accepted_candidate_cycles
+    data_tests:
+      - unique: {arguments: {column_name: "candidate_id || '/' || cycle"}}
+  - name: accepted_money_people
+    columns:
+      - name: person_key
+        data_tests: [unique, not_null]
+
+unit_tests:
+  - name: kept_id_prefers_the_record_then_the_chamber_in_the_committee_master
+    description: >
+      The §8 record's kept ID wins; else the first ID whose office in the committee master
+      matches the current chamber (the master, not the ID's first letter); else the last ID.
+    model: accepted_kept_ids
+    overrides:
+      vars: {api_cycles: [2024]}
+    given:
+      - input: source('store', 'candidacies')
+        rows:
+          - {candidate_id: H1, cycle: 2024, office: House}
+          - {candidate_id: S1, cycle: 2024, office: Senate}
+          - {candidate_id: S9, cycle: 2024, office: House}
+          - {candidate_id: H2, cycle: 2024, office: Senate}
+          - {candidate_id: H3, cycle: 2024, office: Senate}
+          - {candidate_id: H4, cycle: 2024, office: Senate}
+          - {candidate_id: H5, cycle: 2024, office: House}
+          - {candidate_id: H6, cycle: 2024, office: House}
+      - input: source('store', 'people')
+        rows:
+          - {person_key: A, full_name: A, roster_position: 0, chamber_119: House, chamber_120: Senate}
+          - {person_key: B, full_name: B, roster_position: 1, chamber_119: House, chamber_120: null}
+          - {person_key: C, full_name: C, roster_position: 2, chamber_119: null, chamber_120: House}
+          - {person_key: D, full_name: D, roster_position: 3, chamber_119: null, chamber_120: House}
+          - {person_key: X, full_name: X, roster_position: null, chamber_119: House, chamber_120: null}
+      - input: source('store', 'person_candidate_ids')
+        rows:
+          - {person_key: A, candidate_id: H1, position: 0}
+          - {person_key: A, candidate_id: S1, position: 1}
+          - {person_key: B, candidate_id: H2, position: 0}
+          - {person_key: B, candidate_id: S9, position: 1}
+          - {person_key: C, candidate_id: H3, position: 0}
+          - {person_key: C, candidate_id: H4, position: 1}
+          - {person_key: D, candidate_id: H6, position: 0}
+          - {person_key: D, candidate_id: H5, position: 1}
+      - input: source('store', 'double_counts')
+        rows:
+          - {person_key: D, cycle: 2024, kept_id: H5, dropped_id: H6, amount_cents: 1}
+    expect:
+      rows:
+        - {person_key: A, cycle: 2024, kept_id: S1}
+        - {person_key: B, cycle: 2024, kept_id: S9}
+        - {person_key: C, cycle: 2024, kept_id: H4}
+        - {person_key: D, cycle: 2024, kept_id: H5}
+
+  - name: corrected_aipac_replaces_pas2_only_in_the_api_cycles
+    description: >
+      In an API cycle each roster row takes its claim or zero, and a claim with no row adds a
+      filed row; earlier cycles keep pas2; a row filed in pas2 stays listed at zero.
+    model: accepted_candidate_cycles
+    overrides:
+      vars: {api_cycles: [2024]}
+    given:
+      - input: source('store', 'people')
+        rows:
+          - {person_key: A, full_name: A, roster_position: 0}
+      - input: source('store', 'person_candidate_ids')
+        rows:
+          - {person_key: A, candidate_id: H1, position: 0}
+          - {person_key: A, candidate_id: S1, position: 1}
+          - {person_key: A, candidate_id: H2, position: 2}
+      - input: ref('accepted_money')
+        rows:
+          - {candidate_id: H1, cycle: 2024, individual_filed: 0, individual: 0, aipac_pac_direct: 500, aipac_earmark_transmitted: 0, corporate_pac: 0, corporate_earmark_transmitted: 0}
+          - {candidate_id: S1, cycle: 2024, individual_filed: 0, individual: 0, aipac_pac_direct: 300, aipac_earmark_transmitted: 0, corporate_pac: 0, corporate_earmark_transmitted: 0}
+          - {candidate_id: H1, cycle: 2020, individual_filed: 0, individual: 0, aipac_pac_direct: 50, aipac_earmark_transmitted: 0, corporate_pac: 0, corporate_earmark_transmitted: 0}
+          - {candidate_id: X9, cycle: 2024, individual_filed: 0, individual: 0, aipac_pac_direct: 9, aipac_earmark_transmitted: 0, corporate_pac: 0, corporate_earmark_transmitted: 0}
+      - input: ref('accepted_aipac_claims')
+        rows:
+          - {person_key: A, cycle: 2024, candidate_id: H1, aipac_cents: 700}
+          - {person_key: A, cycle: 2024, candidate_id: H2, aipac_cents: 400}
+    expect:
+      rows:
+        - {candidate_id: H1, cycle: 2024, individual: 0, aipac_pac_direct: 700, aipac_earmark_transmitted: 0, corporate_pac: 0, corporate_earmark_transmitted: 0, filed: true}
+        - {candidate_id: S1, cycle: 2024, individual: 0, aipac_pac_direct: 0, aipac_earmark_transmitted: 0, corporate_pac: 0, corporate_earmark_transmitted: 0, filed: true}
+        - {candidate_id: H2, cycle: 2024, individual: 0, aipac_pac_direct: 400, aipac_earmark_transmitted: 0, corporate_pac: 0, corporate_earmark_transmitted: 0, filed: true}
+        - {candidate_id: H1, cycle: 2020, individual: 0, aipac_pac_direct: 50, aipac_earmark_transmitted: 0, corporate_pac: 0, corporate_earmark_transmitted: 0, filed: true}
+
+  - name: per_cycle_lists_filed_rows_in_career_cycles_in_order
+    model: accepted_money_per_cycle
+    overrides:
+      vars: {career_cycles: [2022, 2024]}
+    given:
+      - input: source('store', 'people')
+        rows:
+          - {person_key: A, full_name: A, roster_position: 0}
+      - input: source('store', 'person_candidate_ids')
+        rows:
+          - {person_key: A, candidate_id: S1, position: 1}
+          - {person_key: A, candidate_id: H1, position: 0}
+      - input: ref('accepted_candidate_cycles')
+        rows:
+          - {candidate_id: S1, cycle: 2024, individual: 1, aipac_pac_direct: 0, aipac_earmark_transmitted: 0, corporate_pac: 0, corporate_earmark_transmitted: 0, filed: true}
+          - {candidate_id: H1, cycle: 2024, individual: 2, aipac_pac_direct: 0, aipac_earmark_transmitted: 0, corporate_pac: 0, corporate_earmark_transmitted: 0, filed: true}
+          - {candidate_id: H1, cycle: 2022, individual: 3, aipac_pac_direct: 0, aipac_earmark_transmitted: 0, corporate_pac: 0, corporate_earmark_transmitted: 0, filed: true}
+          - {candidate_id: H1, cycle: 2020, individual: 4, aipac_pac_direct: 0, aipac_earmark_transmitted: 0, corporate_pac: 0, corporate_earmark_transmitted: 0, filed: true}
+          - {candidate_id: S1, cycle: 2022, individual: 5, aipac_pac_direct: 0, aipac_earmark_transmitted: 0, corporate_pac: 0, corporate_earmark_transmitted: 0, filed: false}
+    expect:
+      rows:
+        - {person_key: A, entry: 0, cycle: 2022, candidate_id: H1, individual: 3}
+        - {person_key: A, entry: 1, cycle: 2024, candidate_id: H1, individual: 2}
+        - {person_key: A, entry: 2, cycle: 2024, candidate_id: S1, individual: 1}
+
+  - name: notes_say_why_money_is_missing_and_flag_shared_ids_and_net_negative_aipac
+    model: accepted_money_people
+    given:
+      - input: source('store', 'people')
+        rows:
+          - {person_key: A, full_name: A, roster_position: 0}
+          - {person_key: B, full_name: B, roster_position: 1}
+          - {person_key: C, full_name: C, roster_position: 2}
+          - {person_key: D, full_name: D, roster_position: 3}
+          - {person_key: E, full_name: E, roster_position: 4}
+      - input: source('store', 'person_candidate_ids')
+        rows:
+          - {person_key: B, candidate_id: H2, position: 0}
+          - {person_key: C, candidate_id: H3, position: 0}
+          - {person_key: D, candidate_id: H7, position: 0}
+          - {person_key: E, candidate_id: H7, position: 0}
+      - input: ref('candidates_on_file')
+        rows:
+          - {candidate_id: H3}
+          - {candidate_id: H7}
+      - input: ref('accepted_money_per_cycle')
+        rows:
+          - {person_key: D, entry: 0, cycle: 2024, candidate_id: H7, individual: 100, aipac_pac_direct: -5, aipac_earmark_transmitted: 0, corporate_pac: 0, corporate_earmark_transmitted: 0}
+    expect:
+      rows:
+        - {person_key: A, fec_candidate_ids: '', individual_contribution_total_career: 0, data_notes: 'no FEC candidate IDs in roster'}
+        - {person_key: B, fec_candidate_ids: H2, individual_contribution_total_career: 0, data_notes: 'no FEC activity found'}
+        - {person_key: C, fec_candidate_ids: H3, individual_contribution_total_career: 0, data_notes: 'FEC activity found; all totals zero'}
+        - {person_key: D, fec_candidate_ids: H7, individual_contribution_total_career: 100, data_notes: 'duplicate roster entry: FEC ID shared with E | net-negative AIPAC total (voids exceed direct contributions)'}
+        - {person_key: E, fec_candidate_ids: H7, individual_contribution_total_career: 0, data_notes: 'FEC activity found; all totals zero | duplicate roster entry: FEC ID shared with D'}

@@ -1,5 +1,6 @@
 """Build one dbt layer (silver or marts) and run its tests."""
 
+import json
 import os
 import sys
 
@@ -8,17 +9,25 @@ from dbt.cli.main import dbtRunner
 
 from receipts.common.log import run
 from receipts.common.settings import settings
+from receipts.square_one.corrected import API_CYCLES
 
 LAYERS = {
     'silver': ['--select', 'source:store', 'path:models/silver', '--exclude', 'source:gold'],
-    'marts': ['--select', 'source:gold', 'path:models/marts'],
+    'marts': ['--select', 'source:gold', 'path:models/money', 'path:models/marts'],
 }
+
+
+def cycle_vars():
+    """The cycles the money models need, from config and the API correction's span."""
+    return json.dumps(
+        {'career_cycles': list(settings().cycles.career), 'api_cycles': list(API_CYCLES)}
+    )
 
 
 def build(layer):
     os.environ['RECEIPTS_STORE'] = str(settings().paths.store)
     project = str(settings().root / 'dbt')
-    args = ['build', '--project-dir', project, '--profiles-dir', project]
+    args = ['build', '--project-dir', project, '--profiles-dir', project, '--vars', cycle_vars()]
     try:
         result = dbtRunner().invoke([*args, *LAYERS[layer]])
     finally:

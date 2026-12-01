@@ -312,7 +312,6 @@ receipts.store.build_store           <span class="c"># raw files -> silver table
 receipts.validate.run_history        <span class="c"># did a file shrink or go stale?</span>
 receipts.store.models silver         <span class="c"># dbt models + tests on silver</span>
 receipts.square_one.derive          <span class="c"># corrected figures, from the API re-derivation</span>
-receipts.store.accepted_money        <span class="c"># individual, corporate PAC, AIPAC</span>
 receipts.store.udp                   <span class="c"># UDP outside spending (support)</span>
 receipts.store.self_funding          <span class="c"># loans and own money</span>
 receipts.store.other_committees      <span class="c"># party, leadership, labor PACs...</span>
@@ -380,9 +379,9 @@ Money.parse(<span class="s">'5000'</span>)   <span class="c"># -&gt; Money(cents
     </li>
     <li class="l-gold">
       <div class="body">
-        <span class="tag">Gold · gold.accepted_money_per_cycle</span>
+        <span class="tag">Gold · accepted_money_per_cycle</span>
         <h3>A money step sums it per person, per cycle</h3>
-        <p><code>store/accepted_money.py</code> adds up the rows that count — then substitutes the corrected AIPAC figure from the API merge (methodology §8 item 23), because the bulk file drops nearly all earmarked checks — and writes one row per person per cycle, still in cents. Soto, 2026:</p>
+        <p>The dbt models in <code>dbt/models/money/</code> add up the rows that count — then substitutes the corrected AIPAC figure from the API merge (methodology §8 item 23), because the bulk file drops nearly all earmarked checks — and writes one row per person per cycle, still in cents. Soto, 2026:</p>
         <div class="tablebox">
           <table>
             <thead><tr><th>person_key</th><th>cycle</th><th class="num">individual</th><th class="num">corporate_pac</th><th class="num">aipac_pac_direct</th></tr></thead>

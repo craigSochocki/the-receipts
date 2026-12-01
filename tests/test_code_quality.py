@@ -25,7 +25,6 @@ COMPLEXITY_DEBT = {
     'square_one/conduit.py:_cm_lookup': 11,
     'square_one/conduit.py:direct_from_by_recipient': 20,
     'square_one/corrected.py:kept_candidate_id': 11,
-    'square_one/corrected.py:substitute_aipac': 20,
     'square_one/corrected.py:substitute_transfers': 19,
     'square_one/counts.py:build_person_lists': 17,
     'square_one/counts.py:count_results': 11,

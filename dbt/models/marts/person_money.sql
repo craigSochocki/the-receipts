@@ -18,7 +18,7 @@ money as (
         {{ known('ie.all_ie_total_career') }} as all_ie_total,
         {{ known('committees.other_committees_total_career') }} as other_committees_total
     from {{ ref('tracked_people') }} as people
-    join {{ source('gold', 'accepted_money_people') }} as accepted using (person_key)
+    join {{ ref('accepted_money_people') }} as accepted using (person_key)
     join {{ source('gold', 'udp_people') }} as udp using (person_key)
     join {{ source('gold', 'self_funding_people') }} as self_funding using (person_key)
     join {{ source('gold', 'all_ie_people') }} as ie using (person_key)
