@@ -27,8 +27,9 @@ from collections import defaultdict
 from pathlib import Path
 from typing import Any
 
+from receipts.fec.committee_contributions import committee_contributions
+from receipts.fec.committees import committees
 from receipts.square_one import ie as ie_module
-from receipts.square_one import parsers
 
 API_BASE = 'https://api.open.fec.gov/v1'
 SCHEDULE_B_PAGE = 100
@@ -71,7 +72,7 @@ def load_cm_maps(bulk_dir: Path, cycle: int) -> tuple[dict, dict]:
     """(last-wins name map, multi map) from the cycle's committee master."""
     single: dict[str, tuple] = {}
     multi: dict[str, list] = defaultdict(list)
-    for row in parsers.committee_rows(bulk_dir, cycle):
+    for row in committees(bulk_dir, cycle):
         entry = (row.committee_id, row.designation, row.candidate_id, row.name.strip())
         single[norm_name(row.name)] = entry
         multi[norm_name(row.name)].append(entry)
@@ -88,11 +89,11 @@ def build_pas2_name_map(bulk_dir: Path, cycles: list[int]) -> dict[str, set]:
     """
     designation: dict[str, str] = {}
     for cycle in cycles:
-        for row in parsers.committee_rows(bulk_dir, cycle):
+        for row in committees(bulk_dir, cycle):
             designation.setdefault(row.committee_id, row.designation)
     name_to_cands: dict[str, set] = defaultdict(set)
     for cycle in cycles:
-        for row in parsers.pas2_rows(bulk_dir, cycle):
+        for row in committee_contributions(bulk_dir, cycle):
             if row.transaction_type not in ('24K', '24P'):
                 continue
             if designation.get(row.other_id) in ('P', 'A') and row.candidate_id:

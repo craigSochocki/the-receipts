@@ -5,7 +5,8 @@ from pathlib import Path
 
 import dataset_fixture
 
-from receipts.square_one import money, parsers, roster, transfers
+from receipts.fec.committee_contributions import committee_contributions
+from receipts.square_one import money, roster, transfers
 
 ROOT = Path(__file__).resolve().parents[1]
 BULK = ROOT / 'data' / 'raw'
@@ -125,24 +126,24 @@ def test_ryan_election_attributed_refunds():
     """
     rows = [
         row
-        for row in parsers.pas2_rows(BULK, 2026)
+        for row in committee_contributions(BULK, 2026)
         if row.candidate_id == 'H8NY19223' and row.committee_id == 'C00797670'
     ]
     # Tracker rule first: 24K/24P only, voided earmarks excluded.
     counted = [
         row
         for row in rows
-        if row.transaction_type in ('24K', '24P') and not (row.is_earmark and row.amount_cents < 0)
+        if row.transaction_type in ('24K', '24P') and not (row.is_earmark and row.amount.cents < 0)
     ]
-    assert sum(row.amount_cents for row in counted) == -1500000  # pas2 netting
-    assert sum(row.amount_cents for row in counted if row.amount_cents > 0) == 1000000
+    assert sum(row.amount.cents for row in counted) == -1500000  # pas2 netting
+    assert sum(row.amount.cents for row in counted if row.amount.cents > 0) == 1000000
     attributed = transfers.attribute_refunds_by_election(counted, 2026)
     assert attributed[('H8NY19223', 2026)] == 0
     # The SA16 evidence file agrees with the pas2 PGI on every refund.
     evidence = _load_json(ROOT / 'data' / 'evidence' / 'square-one' / 'ryan_sa16_refunds.json')
-    pgi_by_tran = {row.transaction_id: row.election for row in counted if row.amount_cents < 0}
+    pgi_by_tran = {row.transaction_id: row.election for row in counted if row.amount.cents < 0}
     for refund in evidence['refunds']:
         assert pgi_by_tran[refund['transaction_id']] == refund['election_type']
     assert sorted(pgi_by_tran.values()) == ['G2022', 'G2024', 'G2026', 'P2024', 'P2026']
     # Schedule B-only sees no refunds at all: +$10,000.
-    assert sum(row.amount_cents for row in counted if row.amount_cents > 0) == 1000000
+    assert sum(row.amount.cents for row in counted if row.amount.cents > 0) == 1000000

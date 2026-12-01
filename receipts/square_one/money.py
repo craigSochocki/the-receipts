@@ -1,4 +1,4 @@
-"""Weball + pas2 money, re-derived from the pinned snapshot with fresh parsers.
+"""Weball + pas2 money, re-derived from the pinned snapshot.
 
 Rules (methodology §2–§4, §8 item 15): committee money is the 24K/24P pas2
 rows, voided earmarks excluded, deduped on the tracker identity key
@@ -10,7 +10,9 @@ where two candidate IDs repeat one committee's summary.
 
 from pathlib import Path
 
-from receipts.square_one import parsers
+from receipts.fec.committee_contributions import CommitteeContribution, committee_contributions
+from receipts.fec.committees import Committee, committees
+from receipts.fec.weball import candidate_summaries
 
 CONTRIBUTION_TYPES = ('24K', '24P')
 CORPORATE_TYPES = ('Q', 'N')
@@ -71,7 +73,7 @@ EXTENSION_FIELDS = (
 )
 
 
-def classify_committee(row: parsers.CommitteeRow, aipac_id: str, overrides: dict) -> str:
+def classify_committee(row: Committee, aipac_id: str, overrides: dict) -> str:
     """The class a committee's money counts as; a reviewed override beats the filed code."""
     if row.committee_id == aipac_id:
         return 'aipac'
@@ -88,8 +90,8 @@ def classify_committee(row: parsers.CommitteeRow, aipac_id: str, overrides: dict
     return 'other_unclassified'
 
 
-def _is_voided_earmark(row: parsers.Pas2Row) -> bool:
-    return row.is_earmark and row.amount_cents < 0
+def _is_voided_earmark(row: CommitteeContribution) -> bool:
+    return row.is_earmark and row.amount.cents < 0
 
 
 def _new_stats() -> dict:
@@ -110,7 +112,7 @@ def _new_stats() -> dict:
     )
 
 
-def _exclusion(row: parsers.Pas2Row, registry: dict) -> str | None:
+def _exclusion(row: CommitteeContribution, registry: dict) -> str | None:
     """Why a contribution row is not counted, or None when it is."""
     if _is_voided_earmark(row):
         return 'voided_earmark'
@@ -121,11 +123,13 @@ def _exclusion(row: parsers.Pas2Row, registry: dict) -> str | None:
     return None
 
 
-def _kept_rows(bulk_dir: Path, cycle: int, registry: dict, stats: dict) -> list[parsers.Pas2Row]:
+def _kept_rows(
+    bulk_dir: Path, cycle: int, registry: dict, stats: dict
+) -> list[CommitteeContribution]:
     """One cycle's counted contribution rows, each filing kept once."""
-    kept: dict[tuple, parsers.Pas2Row] = {}
-    dropped: list[parsers.Pas2Row] = []
-    for row in parsers.pas2_rows(bulk_dir, cycle):
+    kept: dict[tuple, CommitteeContribution] = {}
+    dropped: list[CommitteeContribution] = []
+    for row in committee_contributions(bulk_dir, cycle):
         stats['rows_read'] += 1
         if row.transaction_type not in CONTRIBUTION_TYPES:
             continue
@@ -133,7 +137,7 @@ def _kept_rows(bulk_dir: Path, cycle: int, registry: dict, stats: dict) -> list[
         reason = _exclusion(row, registry)
         if reason is not None:
             stats[f'{reason}_rows'] += 1
-            stats[f'{reason}_cents'] += row.amount_cents
+            stats[f'{reason}_cents'] += row.amount.cents
             continue
         prior = kept.get(row.identity)
         if prior is None:
@@ -144,7 +148,7 @@ def _kept_rows(bulk_dir: Path, cycle: int, registry: dict, stats: dict) -> list[
         else:
             dropped.append(row)
     stats['dedup_dropped_rows'] += len(dropped)
-    stats['dedup_dropped_cents'] += sum(r.amount_cents for r in dropped)
+    stats['dedup_dropped_cents'] += sum(r.amount.cents for r in dropped)
     return list(kept.values())
 
 
@@ -170,15 +174,15 @@ def derive_committee_money(
     counted: dict[tuple[str, int], dict[str, int]] = {}
     stats = _new_stats()
     for cycle in cycles:
-        registry = {r.committee_id: r for r in parsers.committee_rows(bulk_dir, cycle)}
+        registry = {r.committee_id: r for r in committees(bulk_dir, cycle)}
         for row in _kept_rows(bulk_dir, cycle, registry, stats):
             kind = classify_committee(registry[row.committee_id], aipac_id, overrides)
             entry = counted.setdefault((row.candidate_id, cycle), {})
-            _add(entry, kind, row.amount_cents)
+            _add(entry, kind, row.amount.cents)
             if row.is_earmark:
-                _add(entry, f'{kind}_earmark', row.amount_cents)
+                _add(entry, f'{kind}_earmark', row.amount.cents)
             if row.committee_id in pro_israel_ids:
-                _add(entry, 'pro_israel', row.amount_cents)
+                _add(entry, 'pro_israel', row.amount.cents)
     return counted, stats
 
 
@@ -186,8 +190,8 @@ def derive_weball(bulk_dir: Path, cycles: list[int]) -> dict:
     """Weball money per (candidate_id, cycle), in cents, as filed."""
     weball: dict[tuple[str, int], dict] = {}
     for cycle in cycles:
-        for row in parsers.weball_rows(bulk_dir, cycle):
-            entry = {field: row.cents(attr) for attr, field in WEBALL_MONEY}
+        for row in candidate_summaries(bulk_dir, cycle):
+            entry = {field: row.amount(attr).cents for attr, field in WEBALL_MONEY}
             entry['loan_repayments'] = (
                 entry['cand_loan_repayments'] + entry['other_loan_repayments']
             )

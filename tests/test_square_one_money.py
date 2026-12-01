@@ -6,7 +6,8 @@ from pathlib import Path
 
 import dataset_fixture
 
-from receipts.square_one import money, parsers, roster, transfers, variants
+from receipts.fec.committees import Committee
+from receipts.square_one import money, roster, transfers, variants
 from receipts.square_one.derive import derive_conduit, pro_israel_ids
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -18,9 +19,7 @@ CAREER = list(range(1980, 2027, 2))
 
 def test_classify_committee():
     def row(cid, ctype, org, dsgn=''):
-        return parsers.CommitteeRow(
-            cid, 'N', 'T', '', '', '', '', '', dsgn, ctype, '', '', org, '', ''
-        )
+        return Committee(cid, 'N', 'T', '', '', '', '', '', dsgn, ctype, '', '', org, '', '')
 
     assert money.classify_committee(row(AIPAC, 'Q', 'M'), AIPAC, OVERRIDES) == 'aipac'
     assert money.classify_committee(row('C00003251', 'Q', 'C'), AIPAC, OVERRIDES) == 'labor'

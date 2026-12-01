@@ -24,6 +24,7 @@ accounting carry, not a traced committee figure.
 
 from receipts.common.files import read_json
 from receipts.common.settings import settings
+from receipts.fec.candidates import candidates
 
 API_CYCLES = (2022, 2024, 2026)
 OFFICE_LETTERS = {'House': 'H', 'Senate': 'S'}
@@ -42,12 +43,11 @@ def office_map():
     redesignated, and the kept choice follows the master, not the ID's
     first letter.
     """
-    from receipts.square_one import parsers
 
     bulk = settings().paths.raw
     offices = {}
     for cycle in sorted(API_CYCLES):
-        for row in parsers.candidate_rows(bulk, cycle):
+        for row in candidates(bulk, cycle):
             offices[row.candidate_id] = row.office
     return offices
 
