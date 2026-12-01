@@ -455,6 +455,25 @@ html.js.scrolly .member-view.fading{opacity:0}
   html.js.mscrolly .scrolly-step.active{opacity:1}
   html.js.mscrolly .scrolly-step .card{opacity:0}
   html.js.mscrolly .scrolly-step.active .card{opacity:1}
+  /* The active card draws over the pinned chart, never under it, so
+     its words are never clipped. A card that fits holds still at its
+     resting place (--card-top, from story.js) for its whole step; the
+     negative margin (--card-overhang) lets it hold until the step
+     hands over at the viewport middle, so the next card takes its
+     place without a gap. A card too tall to rest scrolls through,
+     still on top. */
+  html.js.mscrolly #beat-waffle .card,
+  html.js.mscrolly #beat-stacked .card,
+  html.js.mscrolly #beat-member .card{
+    position:relative; max-width:none; align-self:stretch;
+    background:var(--paper); padding-bottom:12px;
+  }
+  html.js.mscrolly .scrolly-step.active .card{z-index:25}
+  html.js.mscrolly #beat-waffle .card.resting,
+  html.js.mscrolly #beat-stacked .card.resting,
+  html.js.mscrolly #beat-member .card.resting{
+    position:sticky; top:var(--card-top); margin-bottom:calc(-1 * var(--card-overhang, 0px));
+  }
   /* The member views take turns inside the pinned panel, with the
      same fade-through swap as the desktop takeover. */
   html.js.mscrolly .member-view{display:none}
@@ -674,8 +693,8 @@ html.js.scrolly .member-view.fading{opacity:0}
 <footer>
 <div class="wrap">
 <p class="foot-fresh">Data through Nov 03, 2026 — 2026 is partial. Full coverage dates in the methodology.</p>
-<details class="foot-coverage"><summary>Coverage end dates — 2026 is partial</summary><p>Data as of — committee money through Oct 14, 2026; individual / self-funding / topline through Oct 14, 2026; independent expenditures through Nov 03, 2026. 2026 is partial. Generated 2026-11-30 22:27 UTC.</p></details>
-<p>Data as of 2026-11-22. Source: FEC bulk filings (weball, pas2, committee master, independent-expenditure files) — see <a href="methodology/">Methodology</a>. Dataset md5: <code>5ab50a18f7b4030246ae3a44314c0dee</code>. Generated 2026-11-30 22:27 UTC.</p>
+<details class="foot-coverage"><summary>Coverage end dates — 2026 is partial</summary><p>Data as of — committee money through Oct 14, 2026; individual / self-funding / topline through Oct 14, 2026; independent expenditures through Nov 03, 2026. 2026 is partial. Generated 2026-11-30 23:48 UTC.</p></details>
+<p>Data as of 2026-11-22. Source: FEC bulk filings (weball, pas2, committee master, independent-expenditure files) — see <a href="methodology/">Methodology</a>. Dataset md5: <code>5ab50a18f7b4030246ae3a44314c0dee</code>. Generated 2026-11-30 23:48 UTC.</p>
 <p>Next cycle: 2028. The Receipts is a voter guide for 2028 — every figure traces to an FEC filing, and the method for every column is written down in the methodology.</p>
 </div>
 </footer>
@@ -1286,6 +1305,45 @@ function measureMobilePins(){
   });
   graphic.setAttribute('data-state', current);
   if(tallest > 0) pin.style.setProperty('--member-pin-min', tallest + 'px');
+  placeMobileCards();
+}
+
+/* Where a pinned beat's card rests while its step runs: just under
+   the chart when it fits there, raised only as far as it must be to
+   stay whole on screen, never above the top bar. A card taller than
+   the screen below the top bar cannot rest anywhere: null, and it
+   scrolls through instead. */
+const CARD_GAP = 8, CARD_FOOT = 12;
+function cardRestTop(pinTop, pinBottom, viewportH, cardH){
+  if(cardH > viewportH - pinTop - CARD_FOOT) return null;
+  return Math.max(pinTop, Math.min(pinBottom + CARD_GAP, viewportH - cardH - CARD_FOOT));
+}
+
+/* How far a resting card may hang past its step's end, so it holds
+   its place until the step hands over at the viewport middle instead
+   of being pushed off while its step is still the current one. */
+function cardOverhang(restTop, cardH, viewportH){
+  return Math.max(0, Math.round(restTop + cardH - viewportH * 0.5));
+}
+
+const PINNED_BEATS = [['beat-waffle', '.waffles'], ['beat-stacked', '.beat-pin'], ['beat-member', '.beat-pin']];
+
+function placeMobileCards(){
+  const topbar = document.querySelector('.topbar');
+  const pinTop = topbar ? topbar.offsetHeight : 0;
+  const viewportH = (typeof window !== 'undefined' && window.innerHeight) || 800;
+  PINNED_BEATS.forEach(([beatId, pinSel])=>{
+    const beat = document.getElementById(beatId);
+    const pin = beat ? beat.querySelector(pinSel) : null;
+    if(!pin) return;
+    beat.querySelectorAll('.scrolly-step .card').forEach(card=>{
+      const rest = cardRestTop(pinTop, pinTop + pin.offsetHeight, viewportH, card.offsetHeight);
+      card.classList.toggle('resting', rest !== null);
+      if(rest === null) return;
+      card.style.setProperty('--card-top', Math.round(rest) + 'px');
+      card.style.setProperty('--card-overhang', cardOverhang(rest, card.offsetHeight, viewportH) + 'px');
+    });
+  });
 }
 
 /* Scrollama is the step logic; plain IntersectionObserver is only

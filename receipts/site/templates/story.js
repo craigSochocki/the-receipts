@@ -599,6 +599,45 @@ function measureMobilePins(){
   });
   graphic.setAttribute('data-state', current);
   if(tallest > 0) pin.style.setProperty('--member-pin-min', tallest + 'px');
+  placeMobileCards();
+}
+
+/* Where a pinned beat's card rests while its step runs: just under
+   the chart when it fits there, raised only as far as it must be to
+   stay whole on screen, never above the top bar. A card taller than
+   the screen below the top bar cannot rest anywhere: null, and it
+   scrolls through instead. */
+const CARD_GAP = 8, CARD_FOOT = 12;
+function cardRestTop(pinTop, pinBottom, viewportH, cardH){
+  if(cardH > viewportH - pinTop - CARD_FOOT) return null;
+  return Math.max(pinTop, Math.min(pinBottom + CARD_GAP, viewportH - cardH - CARD_FOOT));
+}
+
+/* How far a resting card may hang past its step's end, so it holds
+   its place until the step hands over at the viewport middle instead
+   of being pushed off while its step is still the current one. */
+function cardOverhang(restTop, cardH, viewportH){
+  return Math.max(0, Math.round(restTop + cardH - viewportH * 0.5));
+}
+
+const PINNED_BEATS = [['beat-waffle', '.waffles'], ['beat-stacked', '.beat-pin'], ['beat-member', '.beat-pin']];
+
+function placeMobileCards(){
+  const topbar = document.querySelector('.topbar');
+  const pinTop = topbar ? topbar.offsetHeight : 0;
+  const viewportH = (typeof window !== 'undefined' && window.innerHeight) || 800;
+  PINNED_BEATS.forEach(([beatId, pinSel])=>{
+    const beat = document.getElementById(beatId);
+    const pin = beat ? beat.querySelector(pinSel) : null;
+    if(!pin) return;
+    beat.querySelectorAll('.scrolly-step .card').forEach(card=>{
+      const rest = cardRestTop(pinTop, pinTop + pin.offsetHeight, viewportH, card.offsetHeight);
+      card.classList.toggle('resting', rest !== null);
+      if(rest === null) return;
+      card.style.setProperty('--card-top', Math.round(rest) + 'px');
+      card.style.setProperty('--card-overhang', cardOverhang(rest, card.offsetHeight, viewportH) + 'px');
+    });
+  });
 }
 
 /* Scrollama is the step logic; plain IntersectionObserver is only
