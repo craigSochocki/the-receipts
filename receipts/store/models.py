@@ -58,7 +58,16 @@ def money_vars():
 def build(layer):
     os.environ['RECEIPTS_STORE'] = str(settings().paths.store)
     project = str(settings().root / 'dbt')
-    args = ['build', '--project-dir', project, '--profiles-dir', project, '--vars', money_vars()]
+    args = [
+        '--warn-error',
+        'build',
+        '--project-dir',
+        project,
+        '--profiles-dir',
+        project,
+        '--vars',
+        money_vars(),
+    ]
     try:
         result = dbtRunner().invoke([*args, *LAYERS[layer]])
     finally:
