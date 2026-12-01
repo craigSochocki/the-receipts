@@ -52,8 +52,8 @@ python3 receipts/rebuild.py
 ```
 
 It runs the full pipeline in order — `build_roster` → `apply_fec_lookup`
-→ `build_store` → `run_history` → `models` (dbt) → `accepted_money` → `udp` → `self_funding` (dbt) →
-`other_committees` → `all_ie` → `opposition` →
+→ `build_store` → `run_history` → `models` (dbt) → `accepted_money` → `udp` → `self_funding` → `other_committees` (dbt) →
+`other_committees` (checks) → `all_ie` → `opposition` →
 `build_dataset` (merge → ranking → 2026, written once) → `primary_targets` →
 `verify_dataset` —
 and backs the current dataset up to
@@ -134,11 +134,12 @@ What each step does (each script documents its own rules in its header):
   total receipts/disbursements, transfers, cash on hand), per person per
   cycle and career, with the corrected transfers from `gold.corrected_money`
   carried on each person's kept candidate ID (`kept_ids.sql`).
-- `store/other_committees.py` — other-committee contributions, read from
-  the store (party, leadership, labor, trade, membership, cooperative,
-  unclassified + earmark breakouts); writes
-  `data/intermediate/other_committees_per_cycle.json` / `data/intermediate/other_committees.csv`
-  / `data/intermediate/other_committees_diagnostics.json`.
+- `dbt/models/money/other_committees_*.sql` — other-committee contributions
+  per person per cycle and career (party, leadership, labor, trade,
+  membership, cooperative, unclassified + earmark breakouts).
+- `store/other_committees.py` — re-derives corporate and AIPAC from the
+  same rows as a cross-check against the baseline, and writes
+  `data/intermediate/other_committees_diagnostics.json`.
 - `store/all_ie.py` — ALL independent expenditures 2022–2026 (every
   registered committee, not just UDP), read from the store, plus top 5
   committees per person;

@@ -9,9 +9,11 @@ from dbt.cli.main import dbtRunner
 
 from receipts.common.log import run
 from receipts.common.settings import settings
+from receipts.domain.committee_classes import OTHER_COMMITTEE_CLASSES
 from receipts.domain.weball_double_counts import FINANCIAL_FIELDS
 from receipts.fec.weball import CandidateSummary
 from receipts.square_one.corrected import API_CYCLES
+from receipts.store.other_committees import LAMB_CANDIDATE, LAMB_CYCLE
 
 LAYERS = {
     'silver': ['--select', 'source:store', 'path:models/silver', '--exclude', 'source:gold'],
@@ -29,6 +31,14 @@ def money_vars():
             'current_cycle': cycles.current,
             'ie_cycles': list(cycles.ie),
             'udp_id': settings().committees.udp,
+            'other_committee_classes': [c.value for c in OTHER_COMMITTEE_CLASSES],
+            'reconciliation_case': {'candidate_id': LAMB_CANDIDATE, 'cycle': LAMB_CYCLE},
+            'coverage_end': {
+                'committee_money_pas2': str(
+                    settings().verification.coverage_end.committee_money_pas2
+                ),
+                'weball': str(settings().verification.coverage_end.weball),
+            },
             'weball_columns': {
                 field: CandidateSummary._fields.index(field) + 1 for field in FINANCIAL_FIELDS
             },

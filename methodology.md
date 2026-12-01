@@ -211,7 +211,8 @@ The points that matter for interpreting the numbers:
   `coverage_end_date` (col 28). Career stocks take the latest cycle's value; a person with
   no weball rows at all has null stocks, not $0. The §8 item 15 extension is enforced in
   the step: if its recorded arithmetic stops matching the files, the step fails loudly.
-- **Other committees (`receipts/store/other_committees.py`).** The same pas2+cm join and
+- **Other committees (`dbt/models/money/other_committees_*.sql`; cross-checks and
+  diagnostics in `receipts/store/other_committees.py`).** The same pas2+cm join and
   dedup key as the corporate pull, with the classification inverted: everything not
   corporate and not the AIPAC PAC, split into the seven classes of §2. `other_unclassified`
   takes Q/N PACs with a blank `ORG_TP`, other candidates' campaign committees, hybrid PACs,

@@ -1,4 +1,4 @@
-{{ career_mismatches(source('gold', 'other_committees_people'), source('gold', 'other_committees_per_cycle'), [
+{{ career_mismatches(ref('other_committees_people'), ref('other_committees_per_cycle'), [
     ['party_committees_career', 'party_committees'],
     ['leadership_pacs_career', 'leadership_pacs'],
     ['labor_pacs_career', 'labor_pacs'],

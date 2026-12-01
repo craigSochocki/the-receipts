@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
-"""Contributions from every committee other than AIPAC and corporate PACs."""
+"""Other-committee diagnostics and cross-checks.
 
-from dataclasses import asdict
-from datetime import datetime
+The other-committee money itself is in dbt (dbt/models/money/other_committees_*.sql); this
+step re-derives corporate and AIPAC from the same rows to check them against the baseline,
+and writes what each file held, what was left out and how pas2 compares with weball col 26.
+"""
+
 from decimal import Decimal
 
 from receipts.common.baseline import expected
@@ -13,7 +16,6 @@ from receipts.domain.money import Money
 from receipts.domain.roster import Roster, candidate_ids
 from receipts.square_one.corrected import API_CYCLES
 from receipts.square_one.corrected import load as load_corrected
-from receipts.store.gold import per_cycle_rows, write_gold
 from receipts.store.other_committees_report import (
     AIPAC,
     BUCKETS,
@@ -111,112 +113,6 @@ def lamb_validation(db, ledger):
     }
 
 
-def notes_for(person, ledger, roster, other_total, winred):
-    ids = candidate_ids(person)
-    notes = []
-    if not ids:
-        notes.append('no FEC candidate IDs in roster')
-    else:
-        any_money = any(
-            ledger.amount(candidate_id, cycle, column)
-            for candidate_id in ids
-            for cycle in settings().cycles.career
-            for column in BUCKETS + [CORPORATE, AIPAC]
-        )
-        if not any_money:
-            notes.append('no FEC activity found')
-        elif not other_total:
-            notes.append('FEC activity found; all other-committee totals zero')
-    if roster.shared_id_note(person):
-        notes.append(roster.shared_id_note(person))
-    if winred:
-        notes.append(f'other_unclassified includes WinRed conduit net {winred} (see diagnostics)')
-    return ' | '.join(notes)
-
-
-def career_row(person, ledger, roster):
-    ids = candidate_ids(person)
-    totals = {b: ledger.total(ids, settings().cycles.career, b) for b in BUCKETS}
-    earmarks = {b: ledger.total(ids, settings().cycles.career, earmark(b)) for b in BUCKETS}
-    other_total = Money.total(totals.values())
-    winred = ledger.total(ids, settings().cycles.career, WINRED_COLUMN)
-
-    def shown(amount):
-        return str(amount) if ids else ''
-
-    return {
-        'person_key': person['person_key'],
-        'full_name': person['full_name'],
-        'fec_candidate_ids': ';'.join(ids),
-        **{f'{b}_career': shown(totals[b]) for b in BUCKETS},
-        'other_committees_total_career': shown(other_total),
-        **{f'{b}_earmark_transmitted_career': shown(earmarks[b]) for b in BUCKETS},
-        'data_notes': notes_for(person, ledger, roster, other_total, winred),
-    }
-
-
-def per_cycle_record(person, ledger):
-    entries = []
-    for cycle in settings().cycles.career:
-        for candidate_id in candidate_ids(person):
-            amounts = {b: ledger.amount(candidate_id, cycle, b) for b in BUCKETS}
-            earmarks = {b: ledger.amount(candidate_id, cycle, earmark(b)) for b in BUCKETS}
-            earmarks = {b: amount for b, amount in earmarks.items() if amount}
-            if any(amounts.values()) or earmarks:
-                entries.append(
-                    {
-                        'cycle': cycle,
-                        'candidate_id': candidate_id,
-                        **{b: str(amount) for b, amount in amounts.items()},
-                        'earmark_transmitted': {b: str(amount) for b, amount in earmarks.items()},
-                        'winred_included': str(ledger.amount(candidate_id, cycle, WINRED_COLUMN)),
-                    }
-                )
-    return {
-        'person_key': person['person_key'],
-        'full_name': person['full_name'],
-        'per_cycle': entries,
-    }
-
-
-def note_label(bucket):
-    return bucket.removesuffix('_committees').removesuffix('_pacs').replace('_', '-')
-
-
-def reconciliation_note(validation, coverage):
-    residual = validation['weball_minus_pas2_cents']
-    if residual == 0:
-        return ''
-
-    def usd(cents):
-        return f'${cents / 100:,.2f}'
-
-    def month_day(iso_date):
-        date = datetime.strptime(str(iso_date), '%Y-%m-%d')
-        return f'{date:%b} {date.day}'
-
-    by_class = '; '.join(
-        f'{note_label(bucket)} {usd(validation["pas2_breakdown_cents"][bucket])}'
-        for bucket in BUCKETS
-        if validation['pas2_breakdown_cents'][bucket]
-    )
-    cycle = validation['cycle']
-    return (
-        f'{cycle} PENDING RECONCILIATION: other-committee money in {cycle} is '
-        f'{usd(validation["pas2_total_cents"])} by pas2 ({by_class}) '
-        f'but weball col 26 (OTHER_POL_CMTE_CONTRIB) reports '
-        f'{usd(validation["weball_other_pol_cmte_contrib_cents"])} — {usd(residual)} residual, '
-        f'not reproducible from the staged bulk files (pas2 judged complete through '
-        f'{month_day(coverage["committee_money_pas2"])}, weball through '
-        f'{month_day(coverage["weball"])}). Do not adjust either figure.'
-    )
-
-
-def flat_entry(row):
-    earmarks = row.pop('earmark_transmitted')
-    return {**row, **{f'earmark_{b}': earmarks.get(b) for b in BUCKETS}}
-
-
 def read_store(roster_ids, dedup_records):
     """(rows, ledger, per-cycle diagnostics, weball reconciliation, named-case validation)."""
     with connect() as db:
@@ -240,30 +136,6 @@ def check_cross_checks(checks):
         raise SystemExit(f'other committees re-derive {mismatched} differently from the baseline')
 
 
-def committees_by_person(roster, ledger, reconciliation_note_text):
-    """(people rows, {person_key: per_cycle record}) for every roster person."""
-    people = [
-        {
-            **row,
-            'reconciliation_note': (
-                reconciliation_note_text if LAMB_CANDIDATE in row['fec_candidate_ids'] else ''
-            ),
-        }
-        for row in (career_row(person, ledger, roster) for person in roster.people)
-    ]
-    cycles = {p['person_key']: per_cycle_record(p, ledger) for p in roster.people}
-    return people, cycles
-
-
-def write(people, cycles):
-    write_gold('other_committees_people', people, {c for c in people[0] if c.endswith('_career')})
-    write_gold(
-        'other_committees_per_cycle',
-        [flat_entry(r) for r in per_cycle_rows(cycles)],
-        {*BUCKETS, *(f'earmark_{b}' for b in BUCKETS), 'winred_included'},
-    )
-
-
 def main():
     roster = Roster(load_roster())
     roster_ids = {i for p in roster.people for i in candidate_ids(p)}
@@ -272,8 +144,6 @@ def main():
     )
     checks = cross_checks(ledger, roster, load_corrected())
     check_cross_checks(checks)
-    note = reconciliation_note(lamb, asdict(settings().verification.coverage_end))
-    write(*committees_by_person(roster, ledger, note))
     write_diagnostics(roster, ledger, rows, diagnostics, reconciliation, lamb, checks)
     for bucket in BUCKETS:
         log.info(f'{f"TOTAL {bucket} career $:"} {roster_total(roster, ledger, bucket)}')

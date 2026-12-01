@@ -36,7 +36,6 @@ COMPLEXITY_DEBT = {
     'store/all_ie_report.py:bogus_examples': 11,
     'store/all_ie_report.py:file_exclusions': 18,
     'store/all_ie_report.py:roster_career_totals': 17,
-    'store/other_committees.py:per_cycle_record': 11,
     'store/pro_israel.py:per_cycle': 13,
     'transform/assemble.py:data_notes': 11,
     'transform/build_roster.py:RosterBuilder.note_successors': 13,
