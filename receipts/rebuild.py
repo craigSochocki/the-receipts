@@ -17,7 +17,6 @@ from receipts.common.settings import settings
 from receipts.site import build_site, verify_site
 from receipts.square_one import derive
 from receipts.store import (
-    accepted_money,
     all_ie,
     build_store,
     models,
@@ -50,7 +49,6 @@ STEPS = [
     Step('receipts.validate.run_history', run_history.main),
     Step('receipts.store.models silver', lambda: models.build('silver')),
     Step('receipts.square_one.derive', derive.run_rebuild_step),
-    Step('receipts.store.accepted_money', accepted_money.main),
     Step('receipts.store.udp', udp.main),
     Step('receipts.store.self_funding', self_funding.main),
     Step('receipts.store.other_committees', other_committees.main),

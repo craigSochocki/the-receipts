@@ -67,8 +67,6 @@ sources:
     description: Each money step's per-person results, in cents (receipts/store/gold.py).
     schema: gold
     tables:
-      - name: accepted_money_people
-      - name: accepted_money_per_cycle
       - name: udp_people
       - name: udp_per_cycle
       - name: self_funding_people
@@ -80,3 +78,16 @@ sources:
       - name: all_ie_top_committees
       - name: opposition_credits
       - name: opposition_opposed
+      - name: corrected_money
+        description: >
+          The square-one derivation's corrected figures per person and cycle, in cents
+          (receipts/square_one/derive.py): Variant A AIPAC and pro-Israel direct for
+          2022-2026, and deduplicated transfers from and to. NULL means no figure for
+          that cycle; an API cycle with no row corrects to zero.
+        data_tests:
+          - unique: {arguments: {column_name: "person_key || '/' || cycle"}}
+        columns:
+          - name: person_key
+            data_tests: [not_null]
+          - name: cycle
+            data_tests: [not_null]

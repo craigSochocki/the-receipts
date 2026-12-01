@@ -120,11 +120,11 @@ What each step does (each script documents its own rules in its header):
   `dbt/tests/`); a failed test stops the rebuild. To explore lineage and column docs:
   `RECEIPTS_STORE=data/store/receipts.duckdb dbt docs generate --project-dir dbt --profiles-dir dbt`
   then `dbt docs serve` with the same flags.
-- `store/accepted_money.py` — the roster's career money, read from the
-  store with the recorded weball double-count removed
-  (the groups recorded in `data/source/dedup-applied.json`, plus the
-  extension of the same correction to weball cols 6–9); also writes
-  `data/intermediate/dedup-notes.json`.
+- `dbt/models/money/accepted_*.sql` — the roster's accepted money per
+  cycle and career, with the recorded weball double-count removed and the
+  corrected AIPAC figures from `gold.corrected_money` carried on each
+  person's kept candidate ID; unit tests for each rule sit in
+  `dbt/models/money/money.yml`.
 - `store/udp.py` — UDP independent-expenditure support, read from the store; also writes the
   per-cycle breakdown `data/intermediate/money_udp_per_cycle.json`.
 - `store/self_funding.py` — self-funding + topline from weball, read from the store

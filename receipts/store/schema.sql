@@ -6,7 +6,9 @@ CREATE TABLE people (
     full_name   VARCHAR NOT NULL,
     first_name  VARCHAR,
     last_name   VARCHAR,
-    roster_position INTEGER  -- order in the tracker; NULL = not tracked
+    roster_position INTEGER,  -- order in the tracker; NULL = not tracked
+    chamber_119 VARCHAR,      -- House or Senate, from the roster; NULL if not seated
+    chamber_120 VARCHAR
 );
 
 CREATE TABLE person_candidate_ids (

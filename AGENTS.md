@@ -242,8 +242,9 @@ it.
    ```
 
    It runs the pipeline in order (roster → FEC lookup → store →
-   run checks → dbt silver → accepted money → UDP → self-funding →
-   other committees → all-IE → pro-Israel PACs → opposition → dbt marts → dataset (with
+   run checks → dbt silver → square-one corrections → UDP → self-funding →
+   other committees → all-IE → pro-Israel PACs → opposition → dbt money
+   models and marts → dataset (with
    2026) → primary targets → verify), backing the current dataset up
    to `data/snapshots/` first. It refuses to run on anything but the
    snapshot recorded in `data/source/baseline.json` (`_snapshot`): the

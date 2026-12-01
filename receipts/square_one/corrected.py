@@ -187,69 +187,6 @@ def _claim(claims, person, cycle, value, label, dedup_records, offices):
     claims[pair] = value
 
 
-def substitute_aipac(counted, filed, people, dedup_records, corrected, columns, offices=None):
-    """Replace aipac_pac_direct in accepted-money rows with the corrected figures.
-
-    `counted` maps (candidate_id, cycle) to {column: Money} and `filed` is
-    the set of (candidate_id, cycle) with anything filed, as built by the
-    store. For every API cycle the person's entries are set so they sum
-    to the corrected Variant A total: the kept ID carries it, the other
-    IDs carry zero. A cycle with a corrected total but no entry gains
-    one on the kept ID (other columns zero), and the kept pair counts
-    as filed — otherwise accepted_by_person drops the row and the money
-    vanishes from the dataset. Returns (counted, filed) with new dicts.
-    The earmark column is untouched (still pas2). `offices` is the
-    committee-master office map; it is read from the staged bulk files
-    when not given.
-
-    Two people can share a candidate ID, so the substitution runs in
-    two passes: first every nonzero corrected figure claims its kept
-    (candidate, cycle), then each row takes its claim or zero. A later
-    person's zero never overwrites an earlier person's money on a
-    shared ID, and two different nonzero claims on one row fail loudly.
-    """
-    from receipts.domain.money import Money
-
-    counted = dict(counted)
-    filed = set(filed)
-    if offices is None:
-        offices = office_map()
-    claims = {}
-    for person in people:
-        key = person['person_key']
-        for cycle in API_CYCLES:
-            cents = corrected.aipac_cents(key, cycle)
-            if not cents:
-                continue
-            _claim(claims, person, cycle, cents, 'AIPAC', dedup_records, offices)
-    for person in people:
-        key = person['person_key']
-        ids = list(person['fec_candidate_ids'] or [])
-        for cycle in API_CYCLES:
-            cents = corrected.aipac_cents(key, cycle)
-            if cents is None:
-                continue
-            present = [cid for cid in ids if (cid, cycle) in counted]
-            if not present:
-                if cents == 0:
-                    continue
-                kept = kept_candidate_id(person, cycle, dedup_records, offices)
-                counted[(kept, cycle)] = {c: Money(0) for c in columns}
-                counted[(kept, cycle)]['aipac_pac_direct'] = Money(cents)
-                filed.add((kept, cycle))
-                continue
-            if cents != 0:
-                kept = kept_candidate_id(person, cycle, dedup_records, offices)
-                if (kept, cycle) not in counted:
-                    counted[(kept, cycle)] = {c: Money(0) for c in columns}
-                filed.add((kept, cycle))
-            for cid in [c for c in ids if (c, cycle) in counted]:
-                row = dict(counted[(cid, cycle)])
-                row['aipac_pac_direct'] = Money(claims.get((cid, cycle), 0))
-                counted[(cid, cycle)] = row
-    return counted, filed
-
-
 def substitute_transfers(finances, people, dedup_records, corrected, offices=None):
     """Replace transfers from/to in weball finances with the deduped figures.
 
@@ -264,7 +201,7 @@ def substitute_transfers(finances, people, dedup_records, corrected, offices=Non
     person-cycle total is exact either way, and fabricating a weball
     row would corrupt the cash stocks. Returns a new dict. `offices`
     is the committee-master office map; it is read from the staged
-    bulk files when not given. Claims work as in substitute_aipac: a
+    bulk files when not given. Claims work as for the corrected AIPAC figures: a
     shared candidate ID's row takes its nonzero claim, never a later
     person's zero.
     """

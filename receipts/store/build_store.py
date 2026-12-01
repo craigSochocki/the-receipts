@@ -43,6 +43,8 @@ def people_rows(roster, legislators_119th):
             'first_name': p.get('first_name'),
             'last_name': p.get('last_name'),
             'roster_position': position,
+            'chamber_119': p.get('chamber_119') or None,
+            'chamber_120': p.get('chamber_120') or None,
         }
         for position, p in enumerate(roster)
     ]
@@ -57,6 +59,8 @@ def people_rows(roster, legislators_119th):
                     'first_name': name['first'],
                     'last_name': name['last'],
                     'roster_position': None,
+                    'chamber_119': None,
+                    'chamber_120': None,
                 }
             )
     ids = [
