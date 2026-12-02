@@ -345,7 +345,7 @@ to the repo, so a checkout works from any directory on any machine.
   `store/` (DuckDB store and money steps), `ingest/` (FEC API pulls),
   `transform/` (roster, FEC lookup, dataset assembly), `site/` (page
   build and checks), `validate/` (standing audits), `rebuild.py` (the
-  one command that runs it all); full tree in AGENTS.md §3
+  one command that runs it all)
 - `dbt/` — SQL models over the store, and their tests
 - `tests/` — unit tests (pytest)
 - `onboarding/` — the codebase tour for newcomers (private; not served)
@@ -367,6 +367,25 @@ to the repo, so a checkout works from any directory on any machine.
   templates (`shell.html`, `story.html`, `explore.html`, `method.html`),
   page styles (`explore.css`, `method.css`) and page data builders
   (`story_data.py`, `explore_data.py`, `static_explore.py`)
+
+## Pushing from the agent VM
+
+The agent VM reaches GitHub through an egress proxy, which plain `git push`
+sometimes trips on. Push with the proxy SSH command:
+
+```sh
+GIT_SSH_COMMAND="ssh -i /home/hatch/.ssh/id_ed25519 -o IdentitiesOnly=yes -o UserKnownHostsFile=/home/hatch/.ssh/known_hosts -o ProxyCommand='nc -X connect -x 198.19.0.1:3128 %h %p'" git push
+git ls-remote origin master   # must match git rev-parse HEAD
+```
+
+The shell's `$HOME` is `/home/hatch`, but ssh resolves `~` from the passwd
+entry (`/root`), so the `~` form of that command fails with "Host key
+verification failed"; the absolute paths above (and in `~/.ssh/config`) avoid
+it. If another ssh use still fails that way with `~/.ssh/known_hosts`
+populated, copy it to `/root/.ssh/known_hosts` and retry, after checking the
+key is GitHub's published Ed25519 (`ssh-keygen -lf`). A push that reports the
+new ref and then fails on the `ls-remote` check with "Connection reset" has
+already landed: retry the `ls-remote` alone.
 
 ## Ground rules
 
