@@ -16,6 +16,8 @@ values shown as types — the figures themselves live in the dataset):
       "preset": {"balanced_short": <the Balanced tolerance label>},
       "hero": {"dirty_total": <float>,
                "dirty_total_rounded": <rounded money string>,
+               "given_rounded": <corporate PAC + AIPAC PAC direct, rounded>,
+               "spent_rounded": <UDP benefit, rounded>,
                "flagged": <count>, "members": <count>},
       "counts": {"flag_120": <count>, "strict_clean": <count>,
                  "balanced_not_dirty": <count>,
@@ -448,6 +450,10 @@ def build_story_data(dataset, current_cycle, next_cycle, balanced_short=None):
     senate = [p for p in incoming if p['chamber_120'] == 'Senate']
     counts = headline_counts(dataset)
     dirty_total = sum(dollars(latest(p)['dirty']) for p in incoming)
+    given_total = sum(
+        dollars(latest(p)['corp']) + dollars(latest(p)['aipac_direct']) for p in incoming
+    )
+    spent_total = sum(dollars(latest(p)['udp_benefit']) for p in incoming)
     all_targets = primary_targets(incoming, 'balanced', next_cycle)
     targets = all_targets[:8]
     return {
@@ -460,6 +466,8 @@ def build_story_data(dataset, current_cycle, next_cycle, balanced_short=None):
         'hero': {
             'dirty_total': dirty_total,
             'dirty_total_rounded': round_money(dirty_total),
+            'given_rounded': round_money(given_total),
+            'spent_rounded': round_money(spent_total),
             'flagged': counts['flag_120'],
             'members': len(incoming),
         },

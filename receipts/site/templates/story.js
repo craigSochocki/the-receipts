@@ -266,15 +266,14 @@ function storyStepText(stepId, data){
   }
   if(stepId === 'member'){
     const lastCycle = member.trend[member.trend.length - 1].cycle;
-    return '<b>' + esc(member.name) + '</b> took '
+    return '<b>' + esc(member.name) + '</b> had '
       + '<b>' + member.split.rounded.dirty + '</b> in dirty money in '
       + lastCycle + ' — the most of anyone in the dataset — '
-      + 'almost all of it UDP benefit: '
-      + '<b>' + member.split.rounded.udp_benefit + '</b> spent on the '
-      + lastCycle + ' Senate race, against '
-      + '<b>' + member.split.rounded.individual + '</b> raised '
-      + 'from individuals.'
-      + (member.returning ? '' : ' She is not returning to Congress.');
+      + 'and almost none of it reached the campaign: UDP spent '
+      + '<b>' + member.split.rounded.udp_benefit + '</b> on its own in the '
+      + lastCycle + ' Senate race. Individuals gave '
+      + '<b>' + member.split.rounded.individual + '</b>.'
+      + (member.returning ? '' : ' ' + esc(member.name.split(' ').pop()) + ' is not returning to Congress.');
   }
   if(stepId === 'member_trend'){
     return 'It was not always like this. Dirty money by election: '
@@ -284,9 +283,9 @@ function storyStepText(stepId, data){
   if(stepId === 'member_zoom'){
     const ratio = Math.trunc(zoom.member_dirty / zoom.top[0].dirty);
     const lastName = member.name.split(' ').pop();
-    return 'Zoom back out to the ' + member.race_chamber + '. The incoming member who took '
-      + 'the most dirty money, <b>' + esc(zoom.top[0].name) + '</b>, took '
-      + '<b>' + zoom.top[0].rounded + '</b> — ' + esc(lastName) + ' took more than '
+    return 'Zoom back out to the ' + member.race_chamber + '. The incoming member with '
+      + 'the most dirty money, <b>' + esc(zoom.top[0].name) + '</b>, had '
+      + '<b>' + zoom.top[0].rounded + '</b> — ' + esc(lastName) + ' had more than '
       + '<b>' + ratio + ' times</b> that. The ' + member.race_chamber + ' median is '
       + '<b>' + roundMoney(zoom.median) + '</b>.';
   }
@@ -305,7 +304,7 @@ function storyStepText(stepId, data){
   if(stepId === 'targets'){
     const top = data.targets[0];
     return 'What\'s next: <b>' + data.targets_total + '</b> incoming members whose seat is on the '
-      + 'ballot in ' + meta.next_cycle + ' and who took dirty money. The top '
+      + 'ballot in ' + meta.next_cycle + ' and who have dirty money since their last election. The top '
       + 'eight are listed — <b>' + esc(top.name) + '</b> first, '
       + 'at <b>' + top.rounded + '</b>.';
   }

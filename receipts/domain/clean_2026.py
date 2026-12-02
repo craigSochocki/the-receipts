@@ -98,6 +98,16 @@ def corporate_money_material(corporate, total_receipts, preset):
     return total_receipts > 0 and corporate / total_receipts > preset.corp_share
 
 
+def tier_without_flag(clean, dirty, total_receipts, preset):
+    """The tier with the AIPAC/UDP flag switched off (methodology §14).
+
+    A viewer's lens, never a published column: AIPAC PAC direct and UDP
+    benefit money lose their automatic flag and join corporate PAC money
+    under the preset's thresholds, judged on the whole net dirty amount.
+    """
+    return tier(clean, False, dirty, total_receipts, preset)
+
+
 def tier(clean, flagged, corporate, total_receipts, preset):
     """'dirty', 'below_threshold' or 'clean' under a preset; None exactly where clean is."""
     if clean is None:

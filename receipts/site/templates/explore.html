@@ -42,7 +42,7 @@
         <select id="f-chamber" aria-label="Chamber"><option value="all">House + Senate</option><option value="House">House</option><option value="Senate">Senate</option></select>
         <select id="f-party" aria-label="Party"><option value="all">All parties</option><option value="Democrat">Democrat</option><option value="Republican">Republican</option><option value="Independent">Independent</option><option value="PPD">PPD</option></select>
         <select id="f-flag" aria-label="Flagged or clean"><option value="all">Flagged + clean</option><option value="flagged">Flagged only</option><option value="clean">Not dirty only</option></select>
-        <select id="f-source" aria-label="Funding source"><option value="all">Any funding source</option><option value="aipac">Took AIPAC direct money</option><option value="corporate">Took corporate PAC money</option><option value="udp">Took UDP benefit money</option><option value="individual">Individual money only</option></select>
+        <select id="f-source" aria-label="Funding source"><option value="all">Any funding source</option><option value="aipac">Took AIPAC direct money</option><option value="corporate">Took corporate PAC money</option><option value="udp">Helped by UDP spending</option><option value="individual">Individual money only</option></select>
         <select id="f-state" aria-label="State"><option value="all">All states</option></select>
       </div>
       <div class="controls-row"><span class="controls-label">Show as</span>
@@ -50,6 +50,7 @@
         <select id="f-cycle" aria-label="Election cycle"></select>
         <label for="f-tolerance">Corporate PAC tolerance:</label>
         <select id="f-tolerance" aria-label="Corporate PAC tolerance preset"><option value="strict">Strict — any dirty dollar</option><option value="balanced" selected>Balanced — over $100k and 5% of receipts</option><option value="lenient">Lenient — over $250k and 10% of receipts</option></select>
+        <label class="flag-rule" for="f-flag-rule"><input type="checkbox" id="f-flag-rule" checked> AIPAC/UDP flag</label>
         <span class="tol-note" id="tolerance-note"></span>
         <label for="f-money">Money:</label>
         <select id="f-money" aria-label="Money format"><option value="compact" selected>Compact ($1.23M)</option><option value="exact">Exact ($1,234,567.89)</option></select>

@@ -134,21 +134,66 @@ const PRESETS = {
     def:'Strict: any net dirty dollar above $0 is dirty.',
     short:'any dirty dollar counts'},
   balanced:{label:'Balanced',
-    def:'Balanced (default): corporate PAC counts as dirty only over $100,000 and over 5% of the cycle’s receipts; any AIPAC direct or UDP benefit dollar always counts.',
+    def:'Balanced (default): corporate PAC counts as dirty only over $100,000 and over 5% of the cycle’s receipts',
     short:'corporate PAC over $100k and over 5% of receipts'},
   lenient:{label:'Lenient',
-    def:'Lenient: corporate PAC counts as dirty only over $250,000 and over 10% of the cycle’s receipts; any AIPAC direct or UDP benefit dollar always counts.',
+    def:'Lenient: corporate PAC counts as dirty only over $250,000 and over 10% of the cycle’s receipts',
     short:'corporate PAC over $250k and over 10% of receipts'}
 };
+/* ---- the AIPAC/UDP flag rule (methodology §14) ----
+   On by default. A viewer can switch it off in the settings: AIPAC PAC
+   direct and UDP benefit money then lose their automatic flag and meet
+   the preset's thresholds together with corporate PAC money, on the
+   whole net dirty amount. tierWithoutFlag mirrors
+   receipts/domain/clean_2026.py tier_without_flag. Strict is the same
+   either way: any net dirty dollar is dirty. The choice persists in
+   localStorage, like the money format. */
+const THRESHOLDS = COLS.presets;
+function tierWithoutFlag(clean, dirty, totalReceipts, preset){
+  if(clean===null || clean===undefined) return null;
+  const t = THRESHOLDS[preset];
+  const material = dirty > t.corp_amount && typeof totalReceipts==='number'
+    && totalReceipts > 0 && dirty/totalReceipts > t.corp_share;
+  if(material) return 'dirty';
+  return dirty > 0 ? 'below_threshold' : 'clean';
+}
+function loadFlagRule(){
+  try{
+    if(typeof localStorage!=='undefined') return localStorage.getItem('receipts-flag-rule')!=='off';
+  }catch(e){}
+  return true;
+}
+function saveFlagRule(on){
+  try{
+    if(typeof localStorage!=='undefined') localStorage.setItem('receipts-flag-rule', on ? 'on' : 'off');
+  }catch(e){}
+}
+function flagClause(){
+  return state.flagRule
+    ? 'any AIPAC direct or UDP benefit dollar always counts'
+    : 'AIPAC/UDP flag off: AIPAC direct and UDP benefit money count toward the same thresholds';
+}
+function presetShort(name){
+  if(state.flagRule || name==='strict') return PRESETS[name].short;
+  return PRESETS[name].short.replace('corporate PAC', 'dirty money');
+}
+function presetDef(name){
+  if(name==='strict') return PRESETS[name].def;
+  const def = state.flagRule ? PRESETS[name].def
+    : PRESETS[name].def.replace('corporate PAC counts as dirty', 'dirty money (corporate PAC, AIPAC direct and UDP benefit together) counts');
+  return def+'; '+flagClause()+'.';
+}
+function isFlagged(p){ return state.flagRule && p.cy_aipac_udp_flag===true; }
 function tierOf(p){
   if(state.preset==='strict')
     return p.cy_clean===true ? 'clean' : (p.cy_clean===null ? null : 'dirty');
+  if(!state.flagRule) return tierWithoutFlag(p.cy_clean, num(p.cy_dirty), p.cy_total_receipts, state.preset);
   return state.preset==='lenient' ? p.cy_tier_lenient : p.cy_tier_balanced;
 }
 function isNotDirty(p){ const t=tierOf(p); return t==='clean'||t==='below_threshold'; }
 function flagBadge(p){
-  if(p.cy_aipac_udp_flag!==true) return '';
-  return ' <span class="badge flag" title="Took AIPAC PAC direct money or UDP benefit '+IN_CY+' — flagged under every tolerance preset">AIPAC/UDP</span>';
+  if(!isFlagged(p)) return '';
+  return ' <span class="badge flag" title="Took AIPAC PAC direct money or was helped by UDP spending '+IN_CY+' — flagged under every tolerance preset">AIPAC/UDP</span>';
 }
 function fmtTierBadge(p){
   const t = tierOf(p);
@@ -169,13 +214,13 @@ function verdictReason(p){
     return p.cy_unopposed===true
       ? 'Unopposed: no opponent raised money, so no dirty money here is not a clean verdict.'
       : 'Unverified: no linked campaign filed money, so there is nothing to judge.';
-  if(p.cy_aipac_udp_flag===true)
-    return 'Flagged: took AIPAC PAC direct money or UDP benefit money. Any such dollar flags a member under every preset.';
+  if(isFlagged(p))
+    return 'Flagged: took AIPAC PAC direct money or was helped by UDP spending. Any such dollar flags a member under every preset.';
   if(t==='dirty')
-    return 'Dirty under the '+PRESETS[state.preset].label+' tolerance: '+PRESETS[state.preset].short+'.';
+    return 'Dirty under the '+PRESETS[state.preset].label+' tolerance: '+presetShort(state.preset)+'.';
   if(t==='below_threshold')
-    return 'Below threshold under the '+PRESETS[state.preset].label+' tolerance: took corporate PAC money, but below the dirty line ('+PRESETS[state.preset].short+'). Below threshold is never called clean, and the amount is shown.';
-  return 'Clean: took no net dirty money — no corporate PAC, AIPAC PAC direct, or UDP benefit money in the term judged.';
+    return 'Below threshold under the '+PRESETS[state.preset].label+' tolerance: '+(state.flagRule ? 'took corporate PAC money' : 'has dirty money')+', but below the dirty line ('+presetShort(state.preset)+'). Below threshold is never called clean, and the amount is shown.';
+  return 'Clean: no net dirty money — no corporate PAC or AIPAC PAC direct money taken, and no UDP spending to help them, in the term judged.';
 }
 
 /* ---- derived fields ---- */
@@ -256,7 +301,7 @@ function moneyShort(v){
 
 /* ---- state ---- */
 const state = {q:'', congress:'all', chamber:'all', party:'all', flag:'all',
-  source:'all', state:'all', preset:'balanced', moneyFmt:loadMoneyFmt(),
+  source:'all', state:'all', preset:'balanced', moneyFmt:loadMoneyFmt(), flagRule:loadFlagRule(),
   sortKey:'grouped', sortDir:'desc', view:'table', page:1, pageSize:25,
   extraCols:[], cycle:'latest'};
 const PAGE_SIZES = [25, 50, 100];
@@ -360,7 +405,7 @@ function groupedCmp(a, b){
   if(ca!==cb) return ca-cb;
   const pa = PARTY_RANK[party(a)] ?? 3, pb = PARTY_RANK[party(b)] ?? 3;
   if(pa!==pb) return pa-pb;
-  const fa = a.cy_aipac_udp_flag===true ? 0 : 1, fb = b.cy_aipac_udp_flag===true ? 0 : 1;
+  const fa = isFlagged(a) ? 0 : 1, fb = isFlagged(b) ? 0 : 1;
   if(fa!==fb) return fa-fb;
   const d = cmpVal(a.cy_dirty, b.cy_dirty, 'desc');
   return d!==0 ? d : a.full_name.localeCompare(b.full_name);
@@ -423,7 +468,7 @@ function chamberStats(members){
     ['UDP benefit', sum('udp_ie_total_benefit_career')],
   ];
   const top = families.reduce((a,b)=>b[1]>a[1]?b:a);
-  const flagged = members.filter(p=>p.cy_aipac_udp_flag===true).length;
+  const flagged = members.filter(isFlagged).length;
   return {total: sum('total_accepted_career'), flagged, top, members: members.length};
 }
 function waffleHtml(members, seats, cols, id){
@@ -434,12 +479,12 @@ function waffleHtml(members, seats, cols, id){
   order.forEach(name=>{
     const group = members.filter(p=>party(p)===name);
     const judged = group.filter(p=>tierOf(p)!==null);
-    blocks.push(...judged.filter(p=>p.cy_aipac_udp_flag===true).map(()=>({cls:'dem', flag:true, party:name})));
-    blocks.push(...judged.filter(p=>p.cy_aipac_udp_flag!==true).map(()=>({cls:'dem', flag:false, party:name})));
+    blocks.push(...judged.filter(isFlagged).map(()=>({cls:'dem', flag:true, party:name})));
+    blocks.push(...judged.filter(p=>!isFlagged(p)).map(()=>({cls:'dem', flag:false, party:name})));
   });
   const others = members.filter(p=>order.indexOf(party(p))<0);
-  blocks.push(...others.filter(p=>p.cy_aipac_udp_flag===true).map(()=>({cls:'ind', flag:true, party:party(p)})));
-  blocks.push(...others.filter(p=>p.cy_aipac_udp_flag!==true).map(()=>({cls:'ind', flag:false, party:party(p)})));
+  blocks.push(...others.filter(isFlagged).map(()=>({cls:'ind', flag:true, party:party(p)})));
+  blocks.push(...others.filter(p=>!isFlagged(p)).map(()=>({cls:'ind', flag:false, party:party(p)})));
   const unjudged = members.filter(p=>tierOf(p)===null).length;
   for(let i=0;i<unjudged;i++) blocks.push({cls:'unjudged', flag:false, party:''});
   const uncalled = seats - members.length;
@@ -465,7 +510,7 @@ function renderOverview(){
     return '<article class="overview-panel"><div class="chamber-head"><span class="ch-name">'+name+'</span><span class="ch-count">'+members.length+' named members</span></div>'
       + '<div class="overview-stats">'
       + '<div class="overview-stat"><span>Total raised</span><b>'+fmtCompact(s.total)+'</b></div>'
-      + '<div class="overview-stat"><span>Flagged</span><b>'+s.flagged+' · '+share+'%</b></div>'
+      + '<div class="overview-stat"><span>Flagged</span><b>'+(state.flagRule ? s.flagged+' · '+share+'%' : 'Flag off')+'</b></div>'
       + '<div class="overview-stat"><span>Top source</span><b>'+esc(s.top[0])+' · '+fmtCompact(s.top[1])+'</b></div>'
       + '</div>'
       + waffleHtml(members, seats, cols, 'waffle-'+name.toLowerCase())
@@ -511,7 +556,7 @@ function hemicycleLayout(people, cx, cy, inner, outer, rows){
 }
 function hemiDotClass(p){
   const side = explorePartySide(p)===0 ? 'party-d' : explorePartySide(p)===2 ? 'party-r' : 'party-o';
-  return 'hemi-dot dot-'+hemiStatus(p)+' '+side+(p.cy_aipac_udp_flag===true ? ' flagged' : '');
+  return 'hemi-dot dot-'+hemiStatus(p)+' '+side+(isFlagged(p) ? ' flagged' : '');
 }
 function renderHemicycle(){
   const svgH = document.getElementById('hemi-house');
@@ -854,8 +899,8 @@ function renderClean(){
   const mid = state.preset==='strict' ? ''
     : ' The middle tier — “Below threshold” — took corporate PAC money below those thresholds; it is never called clean, and the dollar amount is always shown.';
   document.getElementById('clean-callout').innerHTML =
-    '<b>What “'+word+' '+IN_CY+'” means under the '+preset.label+' tolerance:</b> '+preset.def
-    + ' It is a cycle test, not a career test — a member can be '+word+' '+IN_CY+' while having taken such money in earlier cycles.'+mid
+    '<b>What “'+word+' '+IN_CY+'” means under the '+preset.label+' tolerance:</b> '+presetDef(state.preset)
+    + ' It is a cycle test, not a career test — a member can be '+word+' '+IN_CY+' while having had such money in earlier cycles.'+mid
     + ' A member is shown as <b>unverified</b> only if they have no entries '+IN_CY+' in <i>any</i> money source — usually because their real campaign is not linked in the roster.';
   const table = document.getElementById('clean-table');
   const thead = table.querySelector('thead');
@@ -871,7 +916,7 @@ function renderBreakdown(){
   const intro = document.getElementById('breakdown-intro');
   if(!intro) return;
   intro.textContent =
-    'Members of the incoming 120th Congress, grouped by party and chamber. Money columns are career totals; the not-dirty column counts members with no dirty money '+IN_CY+' under the '+PRESETS[state.preset].label+' tolerance ('+PRESETS[state.preset].short+').';
+    'Members of the incoming 120th Congress, grouped by party and chamber. Money columns are career totals; the not-dirty column counts members with no dirty money '+IN_CY+' under the '+PRESETS[state.preset].label+' tolerance ('+presetShort(state.preset)+').';
   const groups = {};
   PEOPLE.filter(p=>p.in_120th==='yes').forEach(p=>{
     const k = (p.party_120||'—')+'|'+(p.chamber_120||'—');
@@ -909,6 +954,7 @@ function seatUpNext(p){
 }
 function dirtyUnderPreset(r){
   if(state.preset==='strict') return num(r.dirty)>0;
+  if(!state.flagRule) return tierWithoutFlag(r.clean, num(r.dirty), r.total_receipts, state.preset)==='dirty';
   return (state.preset==='lenient' ? r.tier_lenient : r.tier_balanced)==='dirty';
 }
 function primaryTargets(){
@@ -924,15 +970,15 @@ function renderTargets(){
   const house = rows.filter(p=>p.chamber_120==='House').length;
   intro.innerHTML =
     'A watchlist, not a prediction. '+rows.length+' incoming members whose seat is up in '+NEXT_CYCLE
-    +' took dirty money since their last election ('+house+' House + '+(rows.length-house)+' Senate), any party, under the '
-    +preset.label+' tolerance ('+preset.short+'; any AIPAC direct or UDP benefit dollar always counts). Retirements are unknown and '
+    +' have dirty money since their last election ('+house+' House + '+(rows.length-house)+' Senate), any party, under the '
+    +preset.label+' tolerance ('+presetShort(state.preset)+'; '+flagClause()+'). Retirements are unknown and '
     +NEXT_CYCLE+' filings are barely open. The rule is mechanical — dirty money only; the tracker does not judge electability or anything else.';
   const table = document.getElementById('targets-table');
   table.querySelector('thead').innerHTML =
     '<tr><th>#</th><th>Name</th><th>Party</th><th>Seat</th><th class="num">Election</th><th class="num">Dirty</th><th class="num">Corp PAC</th><th class="num">AIPAC</th><th class="num">UDP benefit</th><th class="num">Dirty career</th><th class="num">Individual</th></tr>';
   table.querySelector('tbody').innerHTML = rows.map((p,i)=>{
     const r = cycleRecord(p, 'latest');
-    const flag = r.aipac_udp_flag===true ? ' <span class="badge flag" title="AIPAC PAC direct money or UDP benefit since their last election">AIPAC/UDP</span>' : '';
+    const flag = state.flagRule && r.aipac_udp_flag===true ? ' <span class="badge flag" title="AIPAC PAC direct money or UDP benefit since their last election">AIPAC/UDP</span>' : '';
     return '<tr data-key="'+esc(p.person_key)+'"><td>'+(i+1)+'</td><td class="name">'+esc(p.full_name)+flag+'</td><td>'+esc(party(p))+'</td><td>'+esc(place(p))+'</td><td class="num">'+r.cycle+'</td>'
       + ['dirty','corp','aipac_direct','udp_benefit'].map(k=>'<td class="num">'+fmtMoney(r[k])+'</td>').join('')
       + '<td class="num">'+fmtMoney(p.dirty_career)+'</td><td class="num">'+fmtMoney(r.individual)+'</td></tr>';
@@ -956,7 +1002,15 @@ function setPreset(preset){
   if(!PRESETS[preset]) return;
   state.preset = preset;
   const note = document.getElementById('tolerance-note');
-  if(note) note.textContent = PRESETS[preset].def;
+  if(note) note.textContent = presetDef(preset);
+  renderOverview(); renderTable();
+  refreshViews(['clean','breakdown','targets','hemicycle']);
+}
+function setFlagRule(on){
+  state.flagRule = on===true;
+  saveFlagRule(state.flagRule);
+  const note = document.getElementById('tolerance-note');
+  if(note) note.textContent = presetDef(state.preset);
   renderOverview(); renderTable();
   refreshViews(['clean','breakdown','targets','hemicycle']);
 }
@@ -1151,7 +1205,8 @@ function openDetail(key, opts){
   }
   h += '<h3 id="sec-cycle" tabindex="-1">'+esc(CY)+' cycle'+(p.cy_cycle===CURRENT_CYCLE ? ' (partial)' : '')+'</h3><div class="kv">'
     + kvRow('Tier '+IN_CY+' ('+PRESETS[state.preset].label+')', fmtTierBadge(p))
-    + kvRow('AIPAC/UDP flag', p.cy_aipac_udp_flag===true ? 'Yes — AIPAC PAC direct money or UDP benefit '+IN_CY+'; flagged under every tolerance preset' : 'No')
+    + kvRow('AIPAC/UDP flag', !state.flagRule ? 'Switched off in settings — AIPAC PAC direct and UDP benefit money are judged by the tolerance preset'
+      : p.cy_aipac_udp_flag===true ? 'Yes — AIPAC PAC direct money or UDP benefit '+IN_CY+'; flagged under every tolerance preset' : 'No')
     + kvRow('Unopposed '+IN_CY, p.cy_unopposed===true?'Yes — no opponent with receipts over $0':'No')
     + kvRow('Dirty '+CY, fmtMoney(p.cy_dirty))
     + kvRow('Individual '+CY, fmtMoney(p.cy_individual))
@@ -1478,7 +1533,12 @@ function init(){
     moneySel.addEventListener('change', e=>{ setMoneyFmt(e.target.value); });
   }
   const note = document.getElementById('tolerance-note');
-  if(note) note.textContent = PRESETS[state.preset].def;
+  if(note) note.textContent = presetDef(state.preset);
+  const flagRule = document.getElementById('f-flag-rule');
+  if(flagRule){
+    flagRule.checked = state.flagRule;
+    flagRule.addEventListener('change', e=>{ setFlagRule(e.target.checked); });
+  }
   bind('csv-btn','click', downloadCsv);
   bind('filters-reset','click', resetFilters);
   bind('empty-clear','click', resetFilters);

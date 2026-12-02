@@ -108,6 +108,38 @@ test('tierOf reads cy_clean under Strict and the stored tiers otherwise', () => 
   assert.equal(page.call('tierOf', { ...p, cy_clean: null }), null);
 });
 
+test('tierWithoutFlag mirrors clean_2026.tier_without_flag', () => {
+  const page = loadPage();
+  assert.equal(page.call('tierWithoutFlag', null, 0, 100, 'balanced'), null);
+  assert.equal(page.call('tierWithoutFlag', true, 0, 100000, 'balanced'), 'clean');
+  assert.equal(page.call('tierWithoutFlag', false, 10, 100000, 'balanced'), 'below_threshold');
+  assert.equal(page.call('tierWithoutFlag', false, 150000, 1000000, 'balanced'), 'dirty');
+  assert.equal(page.call('tierWithoutFlag', false, 150000, 10000000, 'balanced'), 'below_threshold');
+  assert.equal(page.call('tierWithoutFlag', false, 150000, 1000000, 'lenient'), 'below_threshold');
+  assert.equal(page.call('tierWithoutFlag', false, 150000, 0, 'balanced'), 'below_threshold');
+});
+
+test('with the flag off, presets judge all dirty money and nobody is flagged', () => {
+  const page = loadPage();
+  const flagged = {
+    cy_clean: false, cy_dirty: 400, cy_total_receipts: 90000,
+    cy_tier_balanced: 'dirty', cy_aipac_udp_flag: true,
+  };
+  page.eval("state.preset = 'balanced'; state.flagRule = true");
+  assert.equal(page.call('tierOf', flagged), 'dirty');
+  assert.equal(page.call('isFlagged', flagged), true);
+  page.eval('state.flagRule = false');
+  assert.equal(page.call('tierOf', flagged), 'below_threshold');
+  assert.equal(page.call('isFlagged', flagged), false);
+  assert.equal(page.call('flagBadge', flagged), '');
+  assert.equal(
+    page.call('dirtyUnderPreset', { clean: false, dirty: 400, total_receipts: 90000, tier_balanced: 'dirty' }),
+    false,
+  );
+  page.eval("state.preset = 'strict'");
+  assert.equal(page.call('tierOf', flagged), 'dirty');
+});
+
 test('isNotDirty treats clean and below_threshold as not dirty', () => {
   const page = loadPage();
   page.eval("state.preset = 'balanced'");

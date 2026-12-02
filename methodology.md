@@ -629,6 +629,21 @@ head-to-head with full cycles.
   - **"Not dirty"** under a preset means clean or below_threshold.
   - **A count is never shown without its definition:** every clean or not-dirty figure
     is labeled with its preset. The default presentation is Balanced.
+  - **The flag can be switched off — a viewer's lens, never a published column.** The
+    AIPAC/UDP flag is on by default everywhere. On the Explore page and in the member
+    view, a viewer can switch it off in the settings (Craig's decision). With the flag
+    off, AIPAC PAC direct and UDP benefit money lose their automatic flag and are judged
+    like corporate PAC money: under Balanced and Lenient, the whole net dirty amount
+    (corporate PAC + AIPAC PAC direct + UDP benefit) is tested against the preset's
+    amount and share thresholds (`dirty` above both, `below_threshold` when positive but
+    not above both, `clean` otherwise; null where `clean_2026` is null). Strict is the
+    same either way. The rule is `tier_without_flag` in
+    `receipts/domain/clean_2026.py`; the page mirrors it in the browser. The dataset's
+    tier columns, the Story and every published count use the default rule.
+- **Given versus spent.** Dirty money mixes money a campaign took (corporate PAC, AIPAC
+  PAC direct) with money an outside group spent on its own (UDP benefit). The public pages
+  never say a member "took" UDP money: UDP is described as spending to help them, and the
+  Story's headline total is split into the two parts.
 - `unopposed_2026` — true when every 2026 candidate ID of the person's in weball sits in a
   race where no OTHER candidate has total receipts over $0. A filed opponent with $0
   receipts does not make the race contested; a write-in who never filed does not appear.

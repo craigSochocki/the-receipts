@@ -442,7 +442,7 @@ def verdict_reason(record, preset, preset_short):
         return 'Unverified: no linked campaign filed money, so there is nothing to judge.'
     if is_flagged(record):
         return (
-            'Flagged: took AIPAC PAC direct money or UDP benefit money. '
+            'Flagged: took AIPAC PAC direct money or was helped by UDP spending. '
             'Any such dollar flags a member under every preset.'
         )
     if tier == 'dirty':
@@ -454,8 +454,8 @@ def verdict_reason(record, preset, preset_short):
             'Below threshold is never called clean, and the amount is shown.'
         )
     return (
-        'Clean: took no net dirty money — no corporate PAC, AIPAC PAC '
-        'direct, or UDP benefit money in the term judged.'
+        'Clean: no net dirty money — no corporate PAC or AIPAC PAC direct '
+        'money taken, and no UDP spending to help them, in the term judged.'
     )
 
 
