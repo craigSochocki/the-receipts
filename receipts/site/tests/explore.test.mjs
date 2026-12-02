@@ -145,3 +145,21 @@ test('#search loads without error and leaves the query empty', () => {
   const page = loadPage({ hash: '#search' });
   assert.equal(page.eval('state.q'), '');
 });
+
+test('the member page leads with three plain sentences: who, the money, the verdict', () => {
+  const page = loadPage();
+  const html = page.eval("memberSummary(BY_KEY['alice'])");
+  assert.match(html, /<b>Alice Adams<\/b> is a Democrat House member for MI-8 and serves in the 120th Congress\./);
+  assert.match(html, /the campaign took <b>\$130.0K<\/b> from individuals/);
+  assert.match(html, /UDP spent <b>\$700<\/b> on its own to help them; that money never reached the campaign\./);
+  assert.match(html, /class="verdict-reason"/);
+});
+
+test('the member chart stacks the campaign money by election and hatches the partial cycle', () => {
+  const page = loadPage();
+  const html = page.eval("memberChart(BY_KEY['alice'])");
+  assert.equal((html.match(/class="mc-col/g) || []).length, 3);
+  assert.match(html, /class="mc-col partial"/);
+  assert.match(html, /2026 · partial/);
+  assert.doesNotMatch(html, /udp/i);
+});
