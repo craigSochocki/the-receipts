@@ -321,8 +321,9 @@ html.reveal .beat-graphic.revealed .trend-bar{transform:none}
 
 /* ---------- district map ---------- */
 .district-map{width:100%; height:auto; display:block}
-.district-map .districts path{stroke:var(--paper); stroke-width:.6}
-.district-map .state-lines path{fill:none; stroke:var(--ink); stroke-width:.9; opacity:.55}
+/* District lines are faint, state lines carry the geography. */
+.district-map .districts path{stroke:var(--paper); stroke-width:.35; stroke-opacity:.7; stroke-linejoin:round}
+.district-map .state-lines path{fill:none; stroke:var(--paper); stroke-width:1.4; stroke-linejoin:round}
 /* One scale by verdict, never by party or raw dollars. */
 .map-dirty{fill:var(--map-dirty)}
 .map-below_threshold{fill:var(--map-below)}
