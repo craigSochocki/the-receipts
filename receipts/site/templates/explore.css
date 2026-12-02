@@ -161,6 +161,24 @@ b.dot.uncalled{background:transparent;box-shadow:inset 0 0 0 1.5px var(--ink-fai
 .kv span:first-child{color:var(--ink-soft)}
 @media (max-width:560px){ .detail .kv{grid-template-columns:1fr} }
 
+/* ---- the member page ---- */
+.member-summary{margin:14px 0 6px;max-width:62ch}
+.member-summary p{margin:0 0 10px;font-size:1.02rem;line-height:1.55}
+.member-chart{display:flex;align-items:flex-end;gap:10px;height:190px;padding-top:22px;margin:8px 0 4px}
+.mc-col{flex:1;max-width:64px;height:100%;display:flex;flex-direction:column;align-items:center;min-width:0}
+.mc-plot{flex:1;width:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;min-height:0}
+.mc-amt{font-size:.75rem;font-variant-numeric:tabular-nums;margin-bottom:4px;white-space:nowrap}
+.mc-bar{width:100%;display:flex;flex-direction:column;border-radius:4px 4px 0 0;overflow:hidden}
+.mc-seg{display:block;width:100%;flex-basis:0;min-height:2px}
+.mc-seg + .mc-seg{box-shadow:inset 0 2px 0 var(--paper)}
+.mc-cycle{font-size:.72rem;color:var(--ink-faint);margin-top:6px;white-space:nowrap}
+.mc-col.partial .mc-seg{background-image:repeating-linear-gradient(45deg,transparent 0 5px,var(--paper) 5px 7px)}
+.mc-seg.src-indiv{background-color:var(--grey-dot)}
+.mc-seg.src-corp{background-color:var(--src-corp)}
+.mc-seg.src-aipac{background-color:var(--src-aipac)}
+.evidence{margin:22px 0 8px;border-top:1px solid var(--hairline-strong);padding-top:8px}
+.evidence > summary{cursor:pointer;font-weight:700;padding:10px 0;min-height:44px}
+
 /* ---- controls: real tap targets, one style for every select and button ---- */
 .controls-rows{display:flex;flex-direction:column;gap:10px}
 .controls-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px}

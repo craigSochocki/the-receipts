@@ -1110,6 +1110,64 @@ function sourceBar(p){
     + '<span><b class="dot src-corp"></b>Corporate PAC '+fmtMoney(corp)+' ('+pct(corp)+'%)</span>'
     + '<span><b class="dot src-aipac"></b>AIPAC direct '+fmtMoney(aipac)+' ('+pct(aipac)+'%)</span></p>';
 }
+/* ---- the member page: summary first, one chart, then the evidence ----
+   Three plain sentences say who the member is, what their campaign
+   took and what was spent for them, and the verdict with its rule;
+   one chart shows the campaign's money by election; every exact
+   figure sits in the evidence drawer below. */
+function roleSentence(p){
+  const name = esc(p.full_name);
+  const who = party(p)==='—' ? '' : esc(party(p))+' ';
+  const kind = who+(chamber(p)==='Senate' ? 'senator for '+esc(STATE_NAMES[p.state]||p.state)
+    : 'House member for '+esc(place(p)));
+  const role = (/^[AEIOU]/.test(kind) ? 'an ' : 'a ')+kind;
+  const next = p.in_120th==='yes' ? 'serves in the 120th Congress'
+    : p.in_120th==='unknown' ? 'is in a race that is still uncalled'
+    : 'is not returning to Congress';
+  return '<b>'+name+'</b> is '+role+' and '+next+'.';
+}
+function moneySentence(p){
+  if(p.cy_cycle===null) return 'No campaign money is on file for the term judged.';
+  const when = IN_CY.charAt(0).toUpperCase()+IN_CY.slice(1);
+  const partial = p.cy_cycle===CURRENT_CYCLE ? ' ('+CURRENT_CYCLE+' is partial)' : '';
+  let text = when+partial+', the campaign took <b>'+fmtCompact(p.cy_individual)+'</b> from individuals, <b>'
+    + fmtCompact(p.cy_corp)+'</b> from corporate PACs and <b>'+fmtCompact(p.cy_aipac_direct)+'</b> from the AIPAC PAC.';
+  if(num(p.cy_udp_benefit)>0) text += ' UDP spent <b>'+fmtCompact(p.cy_udp_benefit)+'</b> on its own to help them; that money never reached the campaign.';
+  return text;
+}
+function memberSummary(p){
+  return '<div class="member-summary"><p>'+roleSentence(p)+'</p><p>'+moneySentence(p)+'</p>'
+    + '<p class="detail-verdict">'+fmtTierBadge(p)+' <span class="verdict-reason">'+esc(verdictReason(p))+'</span></p></div>';
+}
+/* The campaign's money by election: individual, corporate PAC and
+   AIPAC PAC direct stacked, the current cycle hatched as partial.
+   UDP is not here: it was never the campaign's money. */
+function memberChart(p){
+  const parts = [['individual','Individuals','src-indiv'], ['corp','Corporate PACs','src-corp'], ['aipac_direct','AIPAC PAC','src-aipac']];
+  const cycles = (p.cycles||[]).filter(c=>parts.some(([k])=>num(c[k])>0)).sort((a,b)=>a.cycle-b.cycle);
+  if(!cycles.length) return '';
+  const totalOf = c=>parts.reduce((t,[k])=>t+Math.max(num(c[k])||0,0),0);
+  const top = Math.max(...cycles.map(totalOf)) || 1;
+  const cols = cycles.map(c=>{
+    const total = totalOf(c);
+    const partial = c.cycle===CURRENT_CYCLE;
+    const segs = parts.map(([k,label,cls])=>{
+      const v = Math.max(num(c[k])||0,0);
+      return v>0 ? '<span class="mc-seg '+cls+'" style="flex-grow:'+v+'" title="'+c.cycle+' · '+label+' '+esc(fmtMoney(c[k]))+'"></span>' : '';
+    }).reverse().join('');
+    return '<div class="mc-col'+(partial?' partial':'')+'"><div class="mc-plot">'
+      + '<span class="mc-amt">'+fmtCompact(total)+'</span>'
+      + '<div class="mc-bar" style="height:'+(total/top*100).toFixed(2)+'%">'+segs+'</div></div>'
+      + '<span class="mc-cycle">'+c.cycle+(partial?' · partial':'')+'</span></div>';
+  }).join('');
+  return '<h3>The campaign’s money, by election</h3>'
+    + '<div class="member-chart" role="img" aria-label="Money the campaign took in each election, by source; exact figures are in the evidence below">'+cols+'</div>'
+    + '<p class="src-legend"><span><b class="dot src-indiv"></b>Individuals</span><span><b class="dot src-corp"></b>Corporate PACs</span><span><b class="dot src-aipac"></b>AIPAC PAC</span></p>';
+}
+function reportLink(p){
+  const title = encodeURIComponent('Data error: '+p.full_name+' ('+p.person_key+')');
+  return '<a href="https://github.com/craigSochocki/the-receipts/issues/new?title='+title+'" target="_blank" rel="noopener">Report an error</a>';
+}
 function fecLink(p){
   // The FEC candidate profile for the person's first candidate ID,
   // for the selected cycle (latest election when that is selected).
@@ -1153,9 +1211,12 @@ function openDetail(key, opts){
     + '<button class="btn ghost" id="detail-next" type="button"'+(nextKey?'':' disabled')+'>Next →</button>'
     + '<button class="btn ghost close" id="detail-close" type="button">Close ✕</button>'
     + '</div></div>';
-  // Anchor nav — jumps to a section, opening its <details> first,
-  // and moves focus there. Buttons, not href="#…" links, so a jump
-  // never fights the URL scheme.
+  h += memberSummary(p) + memberChart(p);
+  // Everything exact sits in the evidence drawer. Anchor nav jumps to a
+  // section (opening the drawer and the section's <details> first) and
+  // moves focus there; buttons, not href="#…" links, so a jump never
+  // fights the URL scheme.
+  h += '<details class="evidence" id="evidence"><summary>Evidence — every figure, cycle by cycle, with FEC IDs and filing links</summary>';
   h += '<div class="detail-nav">'
     + '<button class="btn ghost" type="button" data-anchor="sec-career">Career</button>'
     + '<button class="btn ghost" type="button" data-anchor="sec-cycle">'+esc(CY)+'</button>'
@@ -1167,8 +1228,6 @@ function openDetail(key, opts){
   h += '<p class="meta">'+partyChip(p)+' '+esc(party(p))+' · '+esc(chamber(p))+' · '+esc(place(p))+' · '+outcomeLabel(p)+' · '+esc(congressLabel(p))
     + (leader ? ' · '+esc(leader) : '') + ' · FEC ID'+(p.fec_candidate_ids.length>1?'s':'')+': '
     + esc(p.fec_candidate_ids.join(', ')||'none') + '</p>';
-  // The verdict, plus the plain-English rule that produced it.
-  h += '<p class="detail-verdict">'+fmtTierBadge(p)+' <span class="verdict-reason">'+esc(verdictReason(p))+'</span></p>';
   h += '<p class="detail-head">Dirty '+esc(CY)+' <b>'+fmtMoney(p.cy_dirty)+'</b> · Total accepted (career) <b>'+fmtMoney(p.total_accepted_career)+'</b></p>';
   h += '<h3>Where the career money came from</h3>' + sourceBar(p);
   h += '<h3 id="sec-career" tabindex="-1">Career money</h3><div class="kv">'
@@ -1258,7 +1317,8 @@ function openDetail(key, opts){
   h += '<p class="detail-links">'+(link ? link+' · ' : '')
     + '<label>Share this member: <input type="text" readonly value="'+esc(shareUrl(p))+'" aria-label="Share link for this member" onclick="this.select()"></label> '
     + '<button class="btn ghost" id="detail-copy" type="button">Copy link</button></p>';
-  h += '<p class="detail-foot">Data as of '+esc(p.data_as_of)+' · Person key '+esc(p.person_key)+' · Figures trace to FEC filings; see Methodology.</p>';
+  h += '</details>';
+  h += '<p class="detail-foot">Data as of '+esc(p.data_as_of)+' · Person key '+esc(p.person_key)+' · Figures trace to FEC filings; see Methodology. '+reportLink(p)+'</p>';
   document.getElementById('detail-sheet').innerHTML = h;
   document.getElementById('detail-close').addEventListener('click', closeDetail);
   if(prevKey) document.getElementById('detail-prev').addEventListener('click', ()=>openDetail(prevKey, {push:false}));
@@ -1300,6 +1360,8 @@ function detailFocusable(){
 function goAnchor(id){
   const target = document.getElementById(id);
   if(!target) return;
+  const evidence = document.getElementById('evidence');
+  if(evidence) evidence.open = true;
   if(target.tagName==='DETAILS') target.open = true;
   const focusEl = target.tagName==='DETAILS' ? target.querySelector('summary') : target;
   if(focusEl && typeof focusEl.focus==='function') focusEl.focus();
