@@ -11,15 +11,12 @@ from receipts.site.checks.data import coverage_stamp, data_round_trip, oppositio
 from receipts.site.checks.figures import no_typed_figures
 from receipts.site.checks.page import Site
 from receipts.site.checks.runtime import (
-    address_bar_resize,
     deterministic,
     javascript_parses,
-    mobile_story_layout,
-    mobile_story_layout_webkit,
     runtime_smoke_test,
     served_page,
-    story_scrub,
-    story_scrub_webkit,
+    story_layout,
+    story_layout_webkit,
 )
 from receipts.site.checks.static import static_story_and_table
 from receipts.validate.audit import Audit
@@ -35,18 +32,13 @@ SECTIONS = [
     javascript_parses,
     served_page,
     runtime_smoke_test,
-    mobile_story_layout,
-    story_scrub,
+    story_layout,
     deterministic,
 ]
 
 # Safari's engine, run only when asked: CI installs WebKit and passes
 # --webkit; a rebaseline's verify, local or the weekly refresh, skips them.
-WEBKIT_SECTIONS = [
-    mobile_story_layout_webkit,
-    story_scrub_webkit,
-    address_bar_resize,
-]
+WEBKIT_SECTIONS = [story_layout_webkit]
 
 
 def main(argv=None):

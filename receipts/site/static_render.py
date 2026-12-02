@@ -89,12 +89,12 @@ def story_data(dataset):
     return build_story_data(dataset, cycles.current, cycles.next, preset_short(preset))
 
 
-def story_steps():
-    """The step names, read from story.js so the renderer follows it."""
-    match = re.search(r'const STORY_STEPS = \[([^\]]+)\]', _template('story.js'))
-    if not match:
-        raise SystemExit('story.js has no STORY_STEPS list')
-    return re.findall(r"'(\w+)'", match.group(1))
+def story_steps(html):
+    """The step names, in page order, from the template's story cards."""
+    steps = re.findall(r'data-step="(\w+)"', html)
+    if not steps:
+        raise SystemExit('the story template has no step cards')
+    return steps
 
 
 def _party_counts(counts):
@@ -298,7 +298,7 @@ def _stacked_bar(parts, foot_lines):
             f'<b>{amount}</b> ({share:.0%})</li>'
         )
     return (
-        '<div class="stacked" data-state="3">'
+        '<div class="stacked">'
         + ''.join(segments)
         + '</div><ul class="stack-legend">'
         + ''.join(legend)
@@ -465,7 +465,7 @@ def render_story_slots(html, dataset):
     # slot list, and the leftover check is what keeps them agreeing.
     texts = story_texts(dataset)
     slots = story_slots(dataset)
-    for step in story_steps():
+    for step in story_steps(html):
         if step not in texts:
             raise SystemExit(f'no server-rendered text for story step: {step}')
         token = f'%%STORY_{step.upper()}%%'

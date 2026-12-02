@@ -110,14 +110,6 @@ footer a{color:var(--ink-soft)}
 .foot-coverage summary{cursor:pointer; font-weight:600; color:var(--ink-soft)}
 .foot-coverage p{margin:8px 0 0}
 
-/* ---------- story progress ---------- */
-.story-progress{
-  position:sticky; top:57px; z-index:30; background:var(--paper);
-  border-bottom:1px solid var(--hairline);
-  font-family:"IBM Plex Mono", ui-monospace, monospace; font-size:12px; color:var(--ink-faint);
-  padding:7px 0; letter-spacing:.04em;
-}
-
 /* ---------- hero ---------- */
 .hero{padding:64px 0 8px; max-width:1080px; margin:0 auto; padding-left:20px; padding-right:20px}
 .kicker{font-size:12.5px; font-weight:700; letter-spacing:.14em; text-transform:uppercase; color:var(--accent); margin:0 0 18px}
@@ -157,51 +149,40 @@ h3{font-family:"Newsreader", Georgia, serif; font-size:22px; font-weight:600; ma
 .rule-line{font-size:13.5px; color:var(--ink-soft); margin:16px 0 0; max-width:var(--measure)}
 .delegates-note{font-size:13.5px; color:var(--ink-faint); margin:14px 0 0; max-width:var(--measure)}
 
-/* Two columns on desktop: pinned graphic left, steps right. */
+/* Two columns on a wide screen: the chart left, its cards right, both
+   in the normal flow of the page — nothing pins. One column on a phone
+   (below). */
 .beat-grid{display:grid; grid-template-columns:1.15fr .85fr; gap:0 44px; align-items:start}
-.beat-graphic{position:sticky; top:104px; padding:18px 0 26px}
-/* Under the takeover the beats crossfade: a beat's graphic is
-   hidden until its first step activates, then it fades in while
-   the previous beat's graphic fades out and hides. The states
-   apply the moment the takeover starts; the transitions only join
-   once html.fades-on is set, after the first frames have painted,
-   so nothing animates on page load. The step cards keep their
-   instant, exactly-one-visible switch. */
-html.js.scrolly .beat-graphic{opacity:0; visibility:hidden}
-html.js.scrolly .beat.active .beat-graphic{opacity:1; visibility:visible}
-html.js.scrolly.fades-on .beat-graphic{transition:opacity .4s cubic-bezier(.4,0,.2,1), visibility 0s linear .4s}
-html.js.scrolly.fades-on .beat.active .beat-graphic{transition:opacity .4s cubic-bezier(.4,0,.2,1), visibility 0s}
+.beat-graphic{padding:18px 0 26px}
+/* One light reveal per chart (story.js adds html.reveal only with
+   motion allowed and an observer to drive it): the chart fades up the
+   first time it scrolls into view, and its bars grow from their
+   baseline a beat later. Without JS, with reduced motion, or in print,
+   every chart is simply there. */
+html.reveal .beat-graphic{opacity:0; transform:translateY(14px); transition:opacity .5s cubic-bezier(.2,0,0,1), transform .5s cubic-bezier(.2,0,0,1)}
+html.reveal .beat-graphic.revealed{opacity:1; transform:none}
+html.reveal .beat-graphic .rank-fill,
+html.reveal .beat-graphic .seg{transform:scaleX(0); transition:transform .7s cubic-bezier(.2,0,0,1) .15s}
+html.reveal .beat-graphic .trend-bar{transform:scaleY(0); transform-origin:bottom; transition:transform .7s cubic-bezier(.2,0,0,1) .15s}
+html.reveal .beat-graphic.revealed .rank-fill,
+html.reveal .beat-graphic.revealed .seg,
+html.reveal .beat-graphic.revealed .trend-bar{transform:none}
+@media print{
+  html.reveal .beat-graphic, html.reveal .beat-graphic .rank-fill,
+  html.reveal .beat-graphic .seg, html.reveal .beat-graphic .trend-bar{opacity:1; transform:none}
+}
 .graphic-title{font-family:"Newsreader", Georgia, serif; font-size:clamp(20px, 2.6vw, 26px); font-weight:600; line-height:1.2; margin:0 0 6px}
 .graphic-sub{font-size:14px; color:var(--ink-soft); margin:0 0 18px}
 .beat-steps{padding:6px 0 10px}
 
-/* Steps: one idea per step. The card sits at the top of its step:
-   a step activates when its top crosses the viewport middle, so a
-   top-aligned card appears at the middle on activation instead of
-   arriving near the bottom and leaving a white stretch. The switch
-   is instant — no opacity transition on the card — so exactly one
-   card is ever visible, even mid-transition; without JS (or without
-   scrolly) every card stays visible. The tall min-height is takeover
-   scaffolding — the scroll room a step needs while the graphic is
-   pinned — so it applies only under html.js.scrolly; in the stacked
-   composition (narrow screens, reduced motion, no JS) a step is
-   exactly as tall as its card. */
-.scrolly-step{
-  display:flex; flex-direction:column; justify-content:flex-start; align-items:flex-start;
-  padding-top:8px; margin-bottom:34px;
-}
-html.js.scrolly .scrolly-step{min-height:var(--step-min, 520px); margin-bottom:0}
-html.js.scrolly .scrolly-step.long{min-height:calc(var(--step-min, 520px) * 1.5)}
-.scrolly-step .card{
+/* The cards: one idea each, read in order beside (or under) their
+   chart. Every card is always visible. */
+.story-step{padding-top:8px; margin-bottom:34px}
+.story-step .card{
   font-size:17.5px; margin:0; max-width:34ch;
   border-top:2px solid var(--ink); padding-top:14px;
-  opacity:1;
 }
-.scrolly-step .card b{font-weight:700}
-html.js.scrolly .scrolly-step .card{opacity:0}
-html.js.scrolly .scrolly-step{opacity:.28; transition:opacity .4s cubic-bezier(.4,0,.2,1)}
-html.js.scrolly .scrolly-step.active{opacity:1}
-html.js.scrolly .scrolly-step.active .card{opacity:1}
+.story-step .card b{font-weight:700}
 
 /* ---------- waffles ---------- */
 .waffles{display:flex; flex-direction:column; gap:20px}
@@ -214,49 +195,26 @@ html.js.scrolly .scrolly-step.active .card{opacity:1}
 .waffle-grid i{
   display:block; aspect-ratio:1; border-radius:50%; background:var(--grey-dot);
   position:relative;
-  transition:background-color .4s cubic-bezier(.4,0,.2,1), box-shadow .4s cubic-bezier(.4,0,.2,1);
 }
-.waffle-grid i.open{background:transparent; box-shadow:inset 0 0 0 1px var(--hairline-strong); border-radius:50%}
 .waffle-grid i.uncalled{outline:1px dashed var(--ink-faint); outline-offset:1px}
-/* State 1 is the party split, grouped: Democrats in one block,
-   Republicans in one block, independents last. State 2 overlays the
-   flag on top of that split — no dot moves, unflagged members keep
-   their usual full blue / red, and a flagged seat turns black with
-   a small dot of its own party's colour in the centre, so the seat
-   reads as flagged and its party still shows. No amber, no third
-   colour, anywhere. */
-.waffles[data-state="1"] .waffle-grid i.d,
-.waffles[data-state="2"] .waffle-grid i.d{background:var(--dem-full)}
-.waffles[data-state="1"] .waffle-grid i.r,
-.waffles[data-state="2"] .waffle-grid i.r{background:var(--rep-full)}
-.waffles[data-state="1"] .waffle-grid i.i,
-.waffles[data-state="1"] .waffle-grid i.o,
-.waffles[data-state="2"] .waffle-grid i.i,
-.waffles[data-state="2"] .waffle-grid i.o{background:var(--ink-faint)}
+/* The party split, grouped: Democrats in one block, Republicans in
+   one block, independents last. The flag sits on top of that split —
+   no dot moves, unflagged members keep their full blue / red, and a
+   flagged seat is black with a small dot of its own party's colour in
+   the centre, so the seat reads as flagged and its party still shows.
+   No amber, no third colour, anywhere. */
+.waffle-grid i.d{background:var(--dem-full)}
+.waffle-grid i.r{background:var(--rep-full)}
+.waffle-grid i.i, .waffle-grid i.o{background:var(--ink-faint)}
+.waffle-grid i.open{background:transparent; box-shadow:inset 0 0 0 1px var(--hairline-strong)}
+.waffle-grid i.flagged{background:var(--flagged-seat); box-shadow:inset 0 0 0 1.5px var(--flagged-ring)}
 .waffle-grid i.flagged::after{
   content:""; position:absolute; left:50%; top:50%; width:38%; height:38%;
-  border-radius:50%; transform:translate(-50%,-50%); opacity:0;
-  transition:opacity .4s cubic-bezier(.4,0,.2,1);
+  border-radius:50%; transform:translate(-50%,-50%);
 }
 .waffle-grid i.d.flagged::after{background:var(--dem-full)}
 .waffle-grid i.r.flagged::after{background:var(--rep-full)}
 .waffle-grid i.i.flagged::after, .waffle-grid i.o.flagged::after{background:var(--paper)}
-.waffles[data-state="2"] .waffle-grid i.flagged{background:var(--flagged-seat); box-shadow:inset 0 0 0 1.5px var(--flagged-ring)}
-.waffles[data-state="2"] .waffle-grid i.flagged::after{opacity:1}
-.waffles[data-state="0"] .waffle-grid i.open,
-.waffles[data-state="1"] .waffle-grid i.open{background:transparent; box-shadow:inset 0 0 0 1px var(--hairline-strong)}
-/* While the scrub driver runs, the sweep is per dot: p-fill paints a
-   seat's party colour ahead of the state flip, f-on turns a flagged
-   seat black ahead of state 2. These rules outrank the data-state
-   rules they refine; the driver's base state is the last completed
-   phase, so at the ends of a sweep the picture is exactly the
-   data-state end state. */
-.waffles.scrubbing .waffle-grid i.d.p-fill{background:var(--dem-full)}
-.waffles.scrubbing .waffle-grid i.r.p-fill{background:var(--rep-full)}
-.waffles.scrubbing .waffle-grid i.i.p-fill,
-.waffles.scrubbing .waffle-grid i.o.p-fill{background:var(--ink-faint)}
-.waffles.scrubbing .waffle-grid i.flagged.f-on{background:var(--flagged-seat); box-shadow:inset 0 0 0 1.5px var(--flagged-ring)}
-.waffles.scrubbing .waffle-grid i.flagged.f-on::after{opacity:1}
 
 /* ---------- legend dots ---------- */
 .legend{display:flex; gap:16px; flex-wrap:wrap; font-size:12.5px; color:var(--ink-soft); margin-top:16px}
@@ -294,12 +252,9 @@ html.js.scrolly .scrolly-step.active .card{opacity:1}
 .rank-bar{display:block; height:14px}
 .rank-fill{
   display:block; height:100%; background:var(--ink-soft);
-  transform:scaleX(1); transform-origin:left;
-  transition:transform .4s cubic-bezier(.4,0,.2,1);
+  transform-origin:left;
 }
 .rank-fill.lead{background:var(--accent)}
-html.js.scrolly .rank-fill{transform:scaleX(0)}
-html.js.scrolly .beat.active .rank-fill{transform:scaleX(1)}
 .rank-amt{font-family:"IBM Plex Mono", monospace; font-size:13px; text-align:right; white-space:nowrap}
 .pdot{
   display:inline-flex; align-items:center; justify-content:center;
@@ -313,24 +268,13 @@ html.js.scrolly .beat.active .rank-fill{transform:scaleX(1)}
 /* ---------- stacked bars ---------- */
 .stack-panel{margin-bottom:28px}
 .stacked{display:flex; height:44px; border:1px solid var(--hairline-strong); border-radius:var(--radius); overflow:hidden}
-.seg{display:block; height:100%; transform:scaleX(1); transform-origin:left; transition:transform .4s cubic-bezier(.4,0,.2,1), opacity .4s cubic-bezier(.4,0,.2,1)}
+.seg{display:block; height:100%; transform-origin:left}
 .seg-aipac{background:var(--dem-full)}
 .seg-corp{background:var(--rep-full)}
 .seg-individual{background:var(--grey-dot)}
 .seg-udp_benefit{background:var(--accent)}
 .seg-aipac_direct{background:var(--dem-full)}
 .seg-label{display:none}
-html.js.scrolly .stacked .seg{transform:scaleX(0); opacity:0}
-html.js.scrolly .stacked[data-state="1"] .seg-aipac,
-html.js.scrolly .stacked[data-state="1"] .seg-aipac_direct{transform:scaleX(1); opacity:1}
-html.js.scrolly .stacked[data-state="2"] .seg-aipac,
-html.js.scrolly .stacked[data-state="2"] .seg-aipac_direct,
-html.js.scrolly .stacked[data-state="2"] .seg-corp{transform:scaleX(1); opacity:1}
-html.js.scrolly .stacked[data-state="3"] .seg{transform:scaleX(1); opacity:1}
-/* While the scrub driver runs, the scroll itself is the segment
-   animation — a CSS transition on top would make each frame's value
-   lag behind the scroll and rubber-band. */
-.stacked.scrubbing .seg{transition:none}
 .stack-legend{list-style:none; margin:12px 0 0; padding:0; font-size:13.5px; color:var(--ink-soft)}
 .stack-legend li{margin-bottom:5px}
 .stack-legend b{color:var(--ink)}
@@ -348,14 +292,6 @@ html.js.scrolly .stacked[data-state="3"] .seg{transform:scaleX(1); opacity:1}
 .trend-col:last-child .trend-bar{background:var(--accent)}
 .trend-cycle{font-family:"IBM Plex Mono", monospace; font-size:12px; color:var(--ink-faint); margin-top:8px}
 .member-view{margin-bottom:28px}
-html.js.scrolly .member-view{display:none}
-html.js.scrolly [data-state="member"] .member-view[data-view="member"],
-html.js.scrolly [data-state="member_trend"] .member-view[data-view="member_trend"],
-html.js.scrolly [data-state="member_zoom"] .member-view[data-view="member_zoom"]{display:block}
-/* The swap above is eased by story.js (the .fading class) once
-   fades are on: fade out, flip, fade in — never a hard pop. */
-html.js.scrolly.fades-on .member-view{transition:opacity .18s cubic-bezier(.4,0,.2,1)}
-html.js.scrolly .member-view.fading{opacity:0}
 
 /* ---------- district map ---------- */
 .district-map{width:100%; height:auto; display:block}
@@ -409,92 +345,16 @@ html.js.scrolly .member-view.fading{opacity:0}
   font-weight:500; line-height:1.3; max-width:640px; margin:0 auto;
 }
 
-/* ---------- mobile: stacked; under the pinned mode (html.mscrolly,
-   set by story.js) the driven beats' charts pin ---------- */
+/* ---------- phones: one column, the chart above its cards ---------- */
 @media (max-width:760px){
   .beat-grid{grid-template-columns:1fr}
-  .beat-graphic{position:static; top:auto; padding-bottom:8px}
+  .beat-graphic{padding-bottom:8px}
   .waffle-grid{gap:2px}
   .waffle-grid.house{max-width:340px}
   .waffle-grid.senate{max-width:240px}
-  html.js.scrolly .scrolly-step{min-height:calc(var(--step-min, 520px) * .8)}
-  html.js.scrolly .scrolly-step.long{min-height:calc(var(--step-min, 520px) * 1.2)}
   .hero{padding-top:48px}
-  /* The progress label never updates without the takeover, and at
-     top:0 it sticks hidden behind the sticky top bar — keep it in
-     flow on narrow screens. */
-  .story-progress{position:static}
   .rank-row{grid-template-columns:minmax(0, 1.2fr) 1fr auto}
-
-  /* The pinned mobile story: a driven beat's chart sticks under the
-     top bar while the beat's steps scroll beneath it, so a sweep
-     completes in view instead of finishing as the chart leaves the
-     screen. The graphic box dissolves (display:contents) so the
-     chart's sticky containing block is the beat grid — the whole
-     beat — while the prose around the chart (titles, legend, source
-     lines) stays in flow and scrolls. Only the chart pins: the
-     waffles, the stacked panels (.beat-pin), the member views
-     (.beat-pin). --pin-top is the top bar's height, measured by
-     story.js, so the panel clears it exactly. */
-  html.js.mscrolly .beat-grid{display:block}
-  html.js.mscrolly #beat-waffle .beat-graphic,
-  html.js.mscrolly #beat-stacked .beat-graphic,
-  html.js.mscrolly #beat-member .beat-graphic{display:contents}
-  html.js.mscrolly #beat-waffle .waffles,
-  html.js.mscrolly .beat-pin{
-    position:sticky; top:var(--pin-top, 111px); z-index:20;
-    background:var(--paper); padding:12px 0 14px;
-    border-bottom:1px solid var(--hairline);
-  }
-  /* Beat 4's panel keeps the tallest view's height (--member-pin-min,
-     measured by story.js) so the panel cannot grow mid-beat and shove
-     the steps down when the view changes. */
-  html.js.mscrolly #beat-member .beat-pin{min-height:var(--member-pin-min, 510px)}
-  /* Scroll room for the driven steps — takeover scaffolding scoped
-     to the pinned mode, exactly as the desktop heights are scoped to
-     html.js.scrolly: without the mode (reduced motion, no JS) a step
-     stays exactly as tall as its card. */
-  html.js.mscrolly #beat-waffle .scrolly-step,
-  html.js.mscrolly #beat-member .scrolly-step{min-height:var(--step-min, 520px); margin-bottom:0}
-  html.js.mscrolly #beat-stacked .scrolly-step{min-height:calc(var(--step-min, 520px) * 1.5); margin-bottom:0}
-  /* One card at a time under the pinned chart, as under the desktop
-     takeover; without the mode every card stays visible. */
-  html.js.mscrolly .scrolly-step{opacity:.28; transition:opacity .4s cubic-bezier(.4,0,.2,1)}
-  html.js.mscrolly .scrolly-step.active{opacity:1}
-  html.js.mscrolly .scrolly-step .card{opacity:0}
-  html.js.mscrolly .scrolly-step.active .card{opacity:1}
-  /* A pinned panel leaves room for the narration below it only if it
-     is compact: on a phone the bars are slimmer, each legend runs as
-     one wrapped line, and the member views' rows and chart are
-     shorter. The figures are all still there. */
-  html.js.mscrolly .beat-pin .stack-panel{margin-bottom:12px}
-  html.js.mscrolly .beat-pin .stack-panel:last-child{margin-bottom:0}
-  html.js.mscrolly .beat-pin .stacked{height:30px}
-  html.js.mscrolly .beat-pin .stack-legend{
-    display:flex; flex-wrap:wrap; gap:0 12px; margin-top:6px;
-    font-size:12.5px; line-height:1.5;
-  }
-  html.js.mscrolly .beat-pin .stack-legend li{margin:0}
-  html.js.mscrolly .beat-pin .swatch{width:10px; height:10px; margin-right:5px}
-  html.js.mscrolly .beat-pin .rank-row{padding:2px 0}
-  html.js.mscrolly .beat-pin .rank-name{font-size:13.5px}
-  html.js.mscrolly .beat-pin .trend{height:160px; padding-top:22px}
-  /* Cards scroll under the pinned chart; a short fade below the
-     chart lets their lines dissolve into its edge instead of being
-     cut mid-line. */
-  html.js.mscrolly #beat-waffle .waffles::after,
-  html.js.mscrolly .beat-pin::after{
-    content:""; position:absolute; left:0; right:0; top:100%; height:28px;
-    background:linear-gradient(var(--paper), transparent); pointer-events:none;
-  }
-  /* The member views take turns inside the pinned panel, with the
-     same fade-through swap as the desktop takeover. */
-  html.js.mscrolly .member-view{display:none}
-  html.js.mscrolly [data-state="member"] .member-view[data-view="member"],
-  html.js.mscrolly [data-state="member_trend"] .member-view[data-view="member_trend"],
-  html.js.mscrolly [data-state="member_zoom"] .member-view[data-view="member_zoom"]{display:block}
-  html.js.mscrolly.fades-on .member-view{transition:opacity .18s cubic-bezier(.4,0,.2,1)}
-  html.js.mscrolly .member-view.fading{opacity:0}
+  .rest-beat{padding:96px 20px}
 }
 </style>
 <style>/* Methodology page (/methodology). Body fragment styles for method.html.
@@ -804,7 +664,7 @@ html.js.scrolly .member-view.fading{opacity:0}
 <p class="method-kicker">Methodology — the nerd box</p>
 <h1>How we flagged members</h1>
 <p class="method-lede">Every verdict on this site comes from a written rule applied to FEC filings — nothing is judged by eye. This page states the rules in plain English first and in formal form second, names the sources, shows the cleaning steps, and lists what the data cannot show. The full, authoritative version is <a href="https://github.com/craigSochocki/the-receipts/blob/master/methodology.md">methodology.md</a> in the repository; if this page and that document ever disagree, methodology.md wins.</p>
-<p class="method-stamp">Data as of — committee money through Oct 14, 2026; individual / self-funding / topline through Oct 14, 2026; independent expenditures through Nov 03, 2026. 2026 is partial. Generated 2026-12-02 15:27 UTC. · Next FEC update Dec 03, 2026</p>
+<p class="method-stamp">Data as of — committee money through Oct 14, 2026; individual / self-funding / topline through Oct 14, 2026; independent expenditures through Nov 03, 2026. 2026 is partial. Generated 2026-12-02 17:21 UTC. · Next FEC update Dec 03, 2026</p>
 <nav class="method-toc" aria-label="On this page">
 <a href="#flag-rules">The flag rules</a>
 <a href="#sources">Sources &amp; cleaning</a>
@@ -948,7 +808,7 @@ html.js.scrolly .member-view.fading{opacity:0}
 
 <section id="updates" class="method-section">
 <h2>6. Updates &amp; corrections</h2>
-<p>Data as of — committee money through Oct 14, 2026; individual / self-funding / topline through Oct 14, 2026; independent expenditures through Nov 03, 2026. 2026 is partial. Generated 2026-12-02 15:27 UTC.</p>
+<p>Data as of — committee money through Oct 14, 2026; individual / self-funding / topline through Oct 14, 2026; independent expenditures through Nov 03, 2026. 2026 is partial. Generated 2026-12-02 17:21 UTC.</p>
 <p><strong>Re-pull plan.</strong> After each FEC filing deadline that closes the cycle — the post-general report, then the year-end report — a new pinned snapshot is published and the dataset is rebaselined: every figure that moved is reviewed, old next to new, before it reaches the site. The freshness layer covers the gap between the bulk coverage end and each re-pull; after each re-pull it starts fresh — freshness figures are never carried forward into the dataset.</p>
 <p><strong>Corrections.</strong> When a figure is corrected, the correction note goes on every page that showed the wrong figure — the Story, Explore and this page — not only on the page where the error was found. A rule change lands in methodology.md in the same change as the data, and the counts on this page are recomputed from the dataset at build time, so a corrected dataset corrects every surface at once.</p>
 <p><strong>How to check our work.</strong> The dataset (<code>congress-money-tracker.csv</code> / <code>.json</code>), the per-cycle records and the full method are public in <a href="https://github.com/craigSochocki/the-receipts">the repository</a>. Every figure on this site traces to an FEC filing; if a number looks wrong, the filing — not this page — is the place to check it.</p>
@@ -964,12 +824,11 @@ html.js.scrolly .member-view.fading{opacity:0}
 <footer>
 <div class="wrap">
 <p class="foot-fresh">Data through Nov 03, 2026 — 2026 is partial. Full coverage dates in the methodology.</p>
-<details class="foot-coverage"><summary>Coverage end dates — 2026 is partial</summary><p>Data as of — committee money through Oct 14, 2026; individual / self-funding / topline through Oct 14, 2026; independent expenditures through Nov 03, 2026. 2026 is partial. Generated 2026-12-02 15:27 UTC.</p></details>
-<p>Data as of 2026-11-22. Source: FEC bulk filings (weball, pas2, committee master, independent-expenditure files) — see <a href="./">Methodology</a>. Dataset md5: <code>f7f9a3ac93f5675c8b64eee78872056b</code>. Generated 2026-12-02 15:27 UTC.</p>
+<details class="foot-coverage"><summary>Coverage end dates — 2026 is partial</summary><p>Data as of — committee money through Oct 14, 2026; individual / self-funding / topline through Oct 14, 2026; independent expenditures through Nov 03, 2026. 2026 is partial. Generated 2026-12-02 17:21 UTC.</p></details>
+<p>Data as of 2026-11-22. Source: FEC bulk filings (weball, pas2, committee master, independent-expenditure files) — see <a href="./">Methodology</a>. Dataset md5: <code>f7f9a3ac93f5675c8b64eee78872056b</code>. Generated 2026-12-02 17:21 UTC.</p>
 <p>Next cycle: 2028. The Receipts is a voter guide for 2028 — every figure traces to an FEC filing, and the method for every column is written down in the methodology.</p>
 </div>
 </footer>
-
 
 </body>
 </html>

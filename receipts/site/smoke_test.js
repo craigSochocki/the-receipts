@@ -147,14 +147,14 @@ window.smoke = {
     assert.ok(
       document.body.textContent.includes(data.hero.dirty_total_rounded),
       "the hero shows the computed dirty total " + data.hero.dirty_total_rounded);
-    const domSteps = [...document.querySelectorAll(".scrolly-step")].map(
-      (el) => el.getAttribute("data-step"));
-    assert.deepStrictEqual(domSteps, STORY_STEPS, "the story steps stand in the payload's order");
-    for (const step of STORY_STEPS) {
-      const card = document.getElementById("step-" + step);
-      assert.ok(card && card.textContent.trim().length > 0, "the step card has text: " + step);
-      setStoryStep(step); // every step renders without throwing
+    const cards = [...document.querySelectorAll(".story-step .card")];
+    assert.ok(cards.length >= 6, "the story has a card for every beat");
+    for (const card of cards) {
+      assert.ok(card.textContent.trim().length > 0, "the story card has text: " + card.id);
     }
+    assert.strictEqual(
+      document.querySelectorAll(".beat-graphic").length, 6,
+      "every beat has one chart in the page flow");
   },
 
   reducedMotion(expected) {
