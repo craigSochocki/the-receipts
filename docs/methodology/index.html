@@ -13,10 +13,12 @@
    Tokens and the story's look come from the wireframe proposal
    (new-site-wireframe-proposal.html): flat paper, hairlines,
    whitespace, no cards or shadows. Amber is the proposal's own
-   accent, never a data colour. On the Story waffles a flagged seat
-   turns black, with a centre dot in the member's own party colour;
-   the district map keeps the lighter tint of the party colour.
-   Flagged is never a third colour. */
+   accent, never a data colour. Party colours appear only where party
+   is the point (the waffle's party split, the party chips): on the
+   waffles a flagged seat turns black, with a centre dot in the
+   member's own party colour. Money sources have their own colours,
+   and the district map is one neutral scale by verdict. Flagged is
+   never a third colour. */
 :root{
   --paper:#faf8f3;
   --paper-2:#f2eee4;
@@ -37,6 +39,15 @@
   --flagged-seat:#171410;
   --flagged-ring:transparent;
   --good:#3f6b4f;
+  /* Money sources (Beat 3, the member split): never a party colour.
+     Validated as a set with the dataviz palette checks, both modes. */
+  --src-aipac:#6a4ce2;
+  --src-corp:#00a07f;
+  --src-udp:#a35a00;
+  /* The verdict map: one warm-grey scale, darkest for dirty. */
+  --map-dirty:#3f3a31;
+  --map-below:#9c927d;
+  --map-clean:#e2dac8;
   --radius:4px;
   --measure:660px;
 }
@@ -62,6 +73,12 @@
     /* A near-black seat vanishes on dark paper: outline it. */
     --flagged-ring:var(--ink-faint);
     --good:#8fc09e;
+    --src-aipac:#9887ef;
+    --src-corp:#00a888;
+    --src-udp:#c98a2e;
+    --map-dirty:#ddd5c2;
+    --map-below:#8c836f;
+    --map-clean:#3a352b;
   }
 }
 *{box-sizing:border-box}
@@ -225,8 +242,7 @@ html.reveal .beat-graphic.revealed .trend-bar{transform:none}
 .dot.rep-full{background:var(--rep-full)}
 .dot.rep-flagged{background:var(--rep-flagged); box-shadow:0 0 0 1px var(--rep-full)}
 /* The waffle legend shows the flagged symbol itself — a black seat
-   with the party's colour in the centre. (The map legend keeps the
-   tint dot: the map still fills dirty districts with the tint.) */
+   with the party's colour in the centre. */
 #waffle-legend .dot.dem-flagged, #waffle-legend .dot.rep-flagged{
   background:var(--flagged-seat); box-shadow:inset 0 0 0 1.5px var(--flagged-ring); position:relative;
 }
@@ -236,9 +252,12 @@ html.reveal .beat-graphic.revealed .trend-bar{transform:none}
 }
 #waffle-legend .dot.dem-flagged::after{background:var(--dem-full)}
 #waffle-legend .dot.rep-flagged::after{background:var(--rep-full)}
-.dot.below{background:var(--dem-full); opacity:.55}
-.dot.clean{background:var(--dem-full)}
 .dot.open{background:transparent; box-shadow:inset 0 0 0 1px var(--hairline-strong)}
+.dot.map-dirty{background:var(--map-dirty)}
+.dot.map-below{background:var(--map-below)}
+.dot.map-clean{background:var(--map-clean); box-shadow:inset 0 0 0 1px var(--hairline-strong)}
+.dot.map-unjudged{background:var(--paper); box-shadow:inset 0 0 0 1px var(--hairline-strong)}
+.dot.map-open{background:var(--paper-2); box-shadow:inset 0 0 0 1px var(--hairline-strong); border-radius:2px}
 
 /* ---------- ranked bars ---------- */
 .rank-panel{margin-bottom:28px}
@@ -269,20 +288,21 @@ html.reveal .beat-graphic.revealed .trend-bar{transform:none}
 .stack-panel{margin-bottom:28px}
 .stacked{display:flex; height:44px; border:1px solid var(--hairline-strong); border-radius:var(--radius); overflow:hidden}
 .seg{display:block; height:100%; transform-origin:left}
-.seg-aipac{background:var(--dem-full)}
-.seg-corp{background:var(--rep-full)}
+.seg-aipac, .seg-aipac_direct{background:var(--src-aipac)}
+.seg-corp{background:var(--src-corp)}
 .seg-individual{background:var(--grey-dot)}
-.seg-udp_benefit{background:var(--accent)}
-.seg-aipac_direct{background:var(--dem-full)}
+.seg-udp_benefit{background:var(--src-udp)}
+/* A 2px paper gap between segments, so neighbours never touch. */
+.seg + .seg{box-shadow:inset 2px 0 0 var(--paper)}
 .seg-label{display:none}
 .stack-legend{list-style:none; margin:12px 0 0; padding:0; font-size:13.5px; color:var(--ink-soft)}
 .stack-legend li{margin-bottom:5px}
 .stack-legend b{color:var(--ink)}
 .swatch{display:inline-block; width:12px; height:12px; border-radius:2px; margin-right:8px; vertical-align:-1px}
-.swatch.seg-aipac, .swatch.seg-aipac_direct{background:var(--dem-full)}
-.swatch.seg-corp{background:var(--rep-full)}
+.swatch.seg-aipac, .swatch.seg-aipac_direct{background:var(--src-aipac)}
+.swatch.seg-corp{background:var(--src-corp)}
 .swatch.seg-individual{background:var(--grey-dot)}
-.swatch.seg-udp_benefit{background:var(--accent)}
+.swatch.seg-udp_benefit{background:var(--src-udp)}
 
 /* ---------- member trend ---------- */
 .trend{display:flex; gap:14px; align-items:flex-end; height:220px; padding-top:26px}
@@ -290,6 +310,11 @@ html.reveal .beat-graphic.revealed .trend-bar{transform:none}
 .trend-amt{font-family:"IBM Plex Mono", monospace; font-size:12px; margin-bottom:6px; white-space:nowrap}
 .trend-bar{width:100%; max-width:56px; background:var(--ink-soft)}
 .trend-col:last-child .trend-bar{background:var(--accent)}
+/* The current cycle is partial: hatched, and labelled so in words. */
+.trend-col.partial .trend-bar{
+  background-image:repeating-linear-gradient(45deg, transparent 0 5px, var(--paper) 5px 7px);
+}
+.trend-partial{font-family:"IBM Plex Mono", monospace; font-size:11px; color:var(--ink-faint)}
 .trend-cycle{font-family:"IBM Plex Mono", monospace; font-size:12px; color:var(--ink-faint); margin-top:8px}
 .member-view{margin-bottom:28px}
 
@@ -297,16 +322,11 @@ html.reveal .beat-graphic.revealed .trend-bar{transform:none}
 .district-map{width:100%; height:auto; display:block}
 .district-map .districts path{stroke:var(--paper); stroke-width:.6}
 .district-map .state-lines path{fill:none; stroke:var(--ink); stroke-width:.9; opacity:.55}
-.map-dirty-D{fill:var(--dem-flagged); stroke:var(--dem-full)}
-.map-dirty-R{fill:var(--rep-flagged); stroke:var(--rep-full)}
-.map-dirty-I, .map-dirty-O{fill:var(--grey-dot); stroke:var(--ink-faint)}
-.map-below_threshold-D{fill:var(--dem-full); fill-opacity:.55}
-.map-below_threshold-R{fill:var(--rep-full); fill-opacity:.55}
-.map-below_threshold-I, .map-below_threshold-O{fill:var(--ink-faint); fill-opacity:.55}
-.map-clean-D{fill:var(--dem-full)}
-.map-clean-R{fill:var(--rep-full)}
-.map-clean-I, .map-clean-O{fill:var(--ink-faint)}
-.map-unjudged-D, .map-unjudged-R, .map-unjudged-I, .map-unjudged-O{fill:var(--paper); stroke:var(--hairline-strong)}
+/* One scale by verdict, never by party or raw dollars. */
+.map-dirty{fill:var(--map-dirty)}
+.map-below_threshold{fill:var(--map-below)}
+.map-clean{fill:var(--map-clean)}
+.map-unjudged{fill:var(--paper); stroke:var(--hairline-strong)}
 .map-open{fill:var(--paper-2); stroke:var(--hairline-strong); stroke-dasharray:3 2}
 .district-map path.picked{stroke:var(--accent); stroke-width:2.5}
 .find-district{margin-top:18px; border-top:1px solid var(--hairline); padding-top:14px}
@@ -664,7 +684,7 @@ html.reveal .beat-graphic.revealed .trend-bar{transform:none}
 <p class="method-kicker">Methodology — the nerd box</p>
 <h1>How we flagged members</h1>
 <p class="method-lede">Every verdict on this site comes from a written rule applied to FEC filings — nothing is judged by eye. This page states the rules in plain English first and in formal form second, names the sources, shows the cleaning steps, and lists what the data cannot show. The full, authoritative version is <a href="https://github.com/craigSochocki/the-receipts/blob/master/methodology.md">methodology.md</a> in the repository; if this page and that document ever disagree, methodology.md wins.</p>
-<p class="method-stamp">Data as of — committee money through Oct 14, 2026; individual / self-funding / topline through Oct 14, 2026; independent expenditures through Nov 03, 2026. 2026 is partial. Generated 2026-12-02 17:21 UTC. · Next FEC update Dec 03, 2026</p>
+<p class="method-stamp">Data as of — committee money through Oct 14, 2026; individual / self-funding / topline through Oct 14, 2026; independent expenditures through Nov 03, 2026. 2026 is partial. Generated 2026-12-02 19:22 UTC. · Next FEC update Dec 03, 2026</p>
 <nav class="method-toc" aria-label="On this page">
 <a href="#flag-rules">The flag rules</a>
 <a href="#sources">Sources &amp; cleaning</a>
@@ -808,7 +828,7 @@ html.reveal .beat-graphic.revealed .trend-bar{transform:none}
 
 <section id="updates" class="method-section">
 <h2>6. Updates &amp; corrections</h2>
-<p>Data as of — committee money through Oct 14, 2026; individual / self-funding / topline through Oct 14, 2026; independent expenditures through Nov 03, 2026. 2026 is partial. Generated 2026-12-02 17:21 UTC.</p>
+<p>Data as of — committee money through Oct 14, 2026; individual / self-funding / topline through Oct 14, 2026; independent expenditures through Nov 03, 2026. 2026 is partial. Generated 2026-12-02 19:22 UTC.</p>
 <p><strong>Re-pull plan.</strong> After each FEC filing deadline that closes the cycle — the post-general report, then the year-end report — a new pinned snapshot is published and the dataset is rebaselined: every figure that moved is reviewed, old next to new, before it reaches the site. The freshness layer covers the gap between the bulk coverage end and each re-pull; after each re-pull it starts fresh — freshness figures are never carried forward into the dataset.</p>
 <p><strong>Corrections.</strong> When a figure is corrected, the correction note goes on every page that showed the wrong figure — the Story, Explore and this page — not only on the page where the error was found. A rule change lands in methodology.md in the same change as the data, and the counts on this page are recomputed from the dataset at build time, so a corrected dataset corrects every surface at once.</p>
 <p><strong>How to check our work.</strong> The dataset (<code>congress-money-tracker.csv</code> / <code>.json</code>), the per-cycle records and the full method are public in <a href="https://github.com/craigSochocki/the-receipts">the repository</a>. Every figure on this site traces to an FEC filing; if a number looks wrong, the filing — not this page — is the place to check it.</p>
@@ -824,8 +844,8 @@ html.reveal .beat-graphic.revealed .trend-bar{transform:none}
 <footer>
 <div class="wrap">
 <p class="foot-fresh">Data through Nov 03, 2026 — 2026 is partial. Full coverage dates in the methodology.</p>
-<details class="foot-coverage"><summary>Coverage end dates — 2026 is partial</summary><p>Data as of — committee money through Oct 14, 2026; individual / self-funding / topline through Oct 14, 2026; independent expenditures through Nov 03, 2026. 2026 is partial. Generated 2026-12-02 17:21 UTC.</p></details>
-<p>Data as of 2026-11-22. Source: FEC bulk filings (weball, pas2, committee master, independent-expenditure files) — see <a href="./">Methodology</a>. Dataset md5: <code>f7f9a3ac93f5675c8b64eee78872056b</code>. Generated 2026-12-02 17:21 UTC.</p>
+<details class="foot-coverage"><summary>Coverage end dates — 2026 is partial</summary><p>Data as of — committee money through Oct 14, 2026; individual / self-funding / topline through Oct 14, 2026; independent expenditures through Nov 03, 2026. 2026 is partial. Generated 2026-12-02 19:22 UTC.</p></details>
+<p>Data as of 2026-11-22. Source: FEC bulk filings (weball, pas2, committee master, independent-expenditure files) — see <a href="./">Methodology</a>. Dataset md5: <code>f7f9a3ac93f5675c8b64eee78872056b</code>. Generated 2026-12-02 19:22 UTC.</p>
 <p>Next cycle: 2028. The Receipts is a voter guide for 2028 — every figure traces to an FEC filing, and the method for every column is written down in the methodology.</p>
 </div>
 </footer>

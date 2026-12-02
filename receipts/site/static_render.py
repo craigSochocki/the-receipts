@@ -345,11 +345,14 @@ def member_trend_html(member):
     """Beat 4's trend: one column per election the member was up for."""
     top = max(t['dirty'] for t in member['trend'])
     cols = []
+    current = settings().cycles.current
     for t in member['trend']:
         height = 100 * t['dirty'] / top if top else 0
+        partial = t['cycle'] == current
         cols.append(
-            '<div class="trend-col">'
-            f'<span class="trend-amt">{t["rounded"]}</span>'
+            f'<div class="trend-col{" partial" if partial else ""}">'
+            + ('<span class="trend-partial">partial</span>' if partial else '')
+            + f'<span class="trend-amt">{t["rounded"]}</span>'
             f'<span class="trend-bar" style="height:{height:.1f}%"></span>'
             f'<span class="trend-cycle">{t["cycle"]}</span></div>'
         )
@@ -384,7 +387,7 @@ def district_map_svg(dataset):
             continue
         tier = d['tier'] or 'unjudged'
         paths.append(
-            f'<path class="map-{tier}-{d["party"]}" d="{geometry[key]["d"]}" '
+            f'<path class="map-{tier}" d="{geometry[key]["d"]}" '
             f'data-key="{esc_html(d["member_key"])}">'
             f'<title>{esc_html(key)} · {esc_html(d["name"])} — '
             f'{TIER_LABELS[d["tier"]]}</title></path>'
