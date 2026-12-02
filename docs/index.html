@@ -602,8 +602,8 @@ html.reveal .beat-graphic.revealed .trend-bar{transform:none}
 <footer>
 <div class="wrap">
 <p class="foot-fresh">Data through Nov 03, 2026 — 2026 is partial. Full coverage dates in the methodology.</p>
-<details class="foot-coverage"><summary>Coverage end dates — 2026 is partial</summary><p>Data as of — committee money through Oct 14, 2026; individual / self-funding / topline through Oct 14, 2026; independent expenditures through Nov 03, 2026. 2026 is partial. Generated 2026-12-02 19:30 UTC.</p></details>
-<p>Data as of 2026-11-22. Source: FEC bulk filings (weball, pas2, committee master, independent-expenditure files) — see <a href="methodology/">Methodology</a>. Dataset md5: <code>f7f9a3ac93f5675c8b64eee78872056b</code>. Generated 2026-12-02 19:30 UTC.</p>
+<details class="foot-coverage"><summary>Coverage end dates — 2026 is partial</summary><p>Data as of — committee money through Oct 14, 2026; individual / self-funding / topline through Oct 14, 2026; independent expenditures through Nov 03, 2026. 2026 is partial. Generated 2026-12-02 19:44 UTC.</p></details>
+<p>Data as of 2026-11-22. Source: FEC bulk filings (weball, pas2, committee master, independent-expenditure files) — see <a href="methodology/">Methodology</a>. Dataset md5: <code>f7f9a3ac93f5675c8b64eee78872056b</code>. Generated 2026-12-02 19:44 UTC.</p>
 <p>Next cycle: 2028. The Receipts is a voter guide for 2028 — every figure traces to an FEC filing, and the method for every column is written down in the methodology.</p>
 </div>
 </footer>
@@ -653,15 +653,24 @@ function canReveal(){
 
 /* A chart is revealed once its top has come within the lower edge of
    the screen, and stays revealed: scrolling back never replays it. The
-   test runs on every scroll frame and asks only where the top is, so a
-   chart the reader jumped past (a fast fling, an anchor link) is
-   revealed too, never left hidden above the screen. */
+   test asks only where each chart's top is, so a chart the reader
+   jumped past (a fast fling, an anchor link) is revealed too, never
+   left hidden above the screen. Two signals run it, because engines
+   differ in which they deliver for a fast scroll: every scroll frame,
+   and an IntersectionObserver that fires as any chart touches the
+   screen. */
 function initReveal(){
   if(!canReveal()) return;
   let pending = Array.from(document.querySelectorAll('.beat-graphic'));
   if(!pending.length) return;
   document.documentElement.classList.add('reveal');
+  let observer = null;
   let queued = false;
+  const stop = ()=>{
+    window.removeEventListener('scroll', queue);
+    window.removeEventListener('resize', queue);
+    if(observer) observer.disconnect();
+  };
   const revealReached = ()=>{
     queued = false;
     const line = window.innerHeight * 0.85;
@@ -670,18 +679,19 @@ function initReveal(){
       chart.classList.add('revealed');
       return false;
     });
-    if(!pending.length){
-      window.removeEventListener('scroll', queue);
-      window.removeEventListener('resize', queue);
-    }
+    if(!pending.length) stop();
   };
-  const queue = ()=>{
+  function queue(){
     if(queued) return;
     queued = true;
     requestAnimationFrame(revealReached);
-  };
+  }
   window.addEventListener('scroll', queue, {passive: true});
   window.addEventListener('resize', queue);
+  if(typeof IntersectionObserver !== 'undefined'){
+    observer = new IntersectionObserver(queue, {threshold: 0});
+    pending.forEach(chart=>observer.observe(chart));
+  }
   queue();
 }
 

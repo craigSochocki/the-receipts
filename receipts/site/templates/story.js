@@ -44,15 +44,24 @@ function canReveal(){
 
 /* A chart is revealed once its top has come within the lower edge of
    the screen, and stays revealed: scrolling back never replays it. The
-   test runs on every scroll frame and asks only where the top is, so a
-   chart the reader jumped past (a fast fling, an anchor link) is
-   revealed too, never left hidden above the screen. */
+   test asks only where each chart's top is, so a chart the reader
+   jumped past (a fast fling, an anchor link) is revealed too, never
+   left hidden above the screen. Two signals run it, because engines
+   differ in which they deliver for a fast scroll: every scroll frame,
+   and an IntersectionObserver that fires as any chart touches the
+   screen. */
 function initReveal(){
   if(!canReveal()) return;
   let pending = Array.from(document.querySelectorAll('.beat-graphic'));
   if(!pending.length) return;
   document.documentElement.classList.add('reveal');
+  let observer = null;
   let queued = false;
+  const stop = ()=>{
+    window.removeEventListener('scroll', queue);
+    window.removeEventListener('resize', queue);
+    if(observer) observer.disconnect();
+  };
   const revealReached = ()=>{
     queued = false;
     const line = window.innerHeight * 0.85;
@@ -61,18 +70,19 @@ function initReveal(){
       chart.classList.add('revealed');
       return false;
     });
-    if(!pending.length){
-      window.removeEventListener('scroll', queue);
-      window.removeEventListener('resize', queue);
-    }
+    if(!pending.length) stop();
   };
-  const queue = ()=>{
+  function queue(){
     if(queued) return;
     queued = true;
     requestAnimationFrame(revealReached);
-  };
+  }
   window.addEventListener('scroll', queue, {passive: true});
   window.addEventListener('resize', queue);
+  if(typeof IntersectionObserver !== 'undefined'){
+    observer = new IntersectionObserver(queue, {threshold: 0});
+    pending.forEach(chart=>observer.observe(chart));
+  }
   queue();
 }
 
