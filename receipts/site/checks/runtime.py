@@ -155,7 +155,18 @@ async () => {
     window.scrollTo(0, y);
     await sleep(60);
   }
-  await sleep(900);
+  await sleep(300);
+  // Every chart has been passed: each must be marked revealed. Then each
+  // is read where a reader sees it, back on screen, since an engine may
+  // not run a transition for an element off screen (WebKit holds it).
+  const marked = graphics.filter(g => !document.documentElement.classList.contains('reveal')
+    || g.classList.contains('revealed')).length;
+  let shown = 0;
+  for (const g of graphics) {
+    g.scrollIntoView({block: 'center'});
+    await sleep(800);
+    if (parseFloat(getComputedStyle(g).opacity) > 0.99) shown++;
+  }
   const placement = [...document.querySelectorAll('.beat')].map(beat => {
     const chart = beat.querySelector('.beat-graphic').getBoundingClientRect();
     const card = beat.querySelector('.story-step .card').getBoundingClientRect();
@@ -169,7 +180,8 @@ async () => {
     belowFold: belowFold.length,
     waitingBelowFold,
     charts: graphics.length,
-    shown: graphics.filter(g => parseFloat(getComputedStyle(g).opacity) > 0.99).length,
+    marked,
+    shown,
     beats: placement.length,
     beside: placement.filter(p => p.beside).length,
     above: placement.filter(p => p.above).length,
@@ -270,9 +282,9 @@ def check_layout(audit, label, mode, found, wide):
         f'{found[where]} of {found["beats"]} beats',
     )
     audit.check(
-        f'{label}: every chart is fully shown once read ({mode})',
-        found['shown'] == found['charts'] and found['charts'] > 0,
-        f'{found["shown"]} of {found["charts"]} charts',
+        f'{label}: every chart passed is revealed, and fully shown in view ({mode})',
+        found['marked'] == found['charts'] == found['shown'] and found['charts'] > 0,
+        f'{found["marked"]} revealed, {found["shown"]} shown, of {found["charts"]} charts',
     )
 
 
