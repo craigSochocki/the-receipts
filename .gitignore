@@ -11,6 +11,8 @@ data/intermediate/
 data/store/
 # Local dataset backups; git history holds every committed version
 data/snapshots/
+# Run archives (Parquet); published as Release assets, never committed
+data/archive/
 *.zip
 
 # Python bytecode

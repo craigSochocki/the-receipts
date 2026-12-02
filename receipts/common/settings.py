@@ -82,6 +82,7 @@ class Paths:
     run_history: Path
     roster_facts: Path
     primary_targets: Path
+    archive: Path
 
 
 @dataclass(frozen=True)
