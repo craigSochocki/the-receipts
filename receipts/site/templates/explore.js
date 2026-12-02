@@ -423,6 +423,9 @@ function sortRows(rows){
     if(q){
       const sa = matchScore(a,q), sb = matchScore(b,q);
       if(sa!==sb) return sa-sb;
+      // A voter looking for their member wants who serves next first.
+      const ia = a.in_120th==='yes' ? 0 : 1, ib = b.in_120th==='yes' ? 0 : 1;
+      if(ia!==ib) return ia-ib;
     }
     if(k==='grouped') return groupedCmp(a, b);
     const av = getVal(a,k), bv = getVal(b,k);
@@ -650,7 +653,7 @@ function renderTable(){
     if(empty) empty.hidden = true;
     tbody.innerHTML = pageRows.map(p=>'<tr data-key="'+esc(p.person_key)+'">'+cols.map(c=>{
       const cls = c.type==='member' ? ' class="name"' : ((c.type==='money'||c.type==='pct'||c.type==='rank') ? ' class="num"' : '');
-      return '<td'+cls+'>'+cellHtml(p,c)+'</td>';
+      return '<td'+cls+' data-label="'+esc(colLabel(c))+'">'+cellHtml(p,c)+'</td>';
     }).join('')+'</tr>').join('');
   }
   // Totals strip + footer for the filtered set: the sums depend only

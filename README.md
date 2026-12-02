@@ -230,7 +230,9 @@ from the generation timestamp. Any failure exits non-zero.
 It also reads the Story on a phone and on a desktop, with motion and with
 reduced motion: nothing pinned, no sideways scroll, each chart beside its
 cards (desktop) or above them (phone), charts below the fold waiting for
-their one reveal, and every chart fully shown once read. With `--webkit` it
+their one reveal, and every chart fully shown once read. It loads Explore on
+both screens too: no sideways scroll, every control a 44px tap target, and
+the member drawer hidden until opened, then an overlay. With `--webkit` it
 runs the phone checks a second time in Playwright's WebKit with the
 iPhone 15 device profile (viewport, touch, pixel ratio, Safari user
 agent). CI passes the flag; a rebaseline's

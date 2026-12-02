@@ -24,7 +24,7 @@
   --paper-2:#f2eee4;
   --ink:#1c1a16;
   --ink-soft:#4c473e;
-  --ink-faint:#7d7668;
+  --ink-faint:#716a5c;
   --hairline:#d9d2c2;
   --hairline-strong:#b9b09a;
   --accent:#a35a00;
@@ -149,7 +149,19 @@ h1{
   display:flex; gap:8px 26px; flex-wrap:wrap;
 }
 .byline b{color:var(--ink-soft); font-weight:600}
-.scroll-cue{margin:26px 0 0; font-size:15px}
+.scroll-cue{margin:18px 0 0; font-size:15px}
+.hero-search{margin:24px 0 0; max-width:620px}
+.hero-search label{display:block; font-weight:700; font-size:16px; margin-bottom:8px}
+.hero-search-row{display:flex; gap:8px}
+.hero-search input{
+  flex:1; min-width:0; min-height:48px; padding:10px 14px; font-size:17px;
+  border:1.5px solid var(--hairline-strong); border-radius:8px; background:var(--paper); color:var(--ink);
+}
+.hero-search button{
+  min-height:48px; padding:0 18px; font-size:16px; font-weight:700; cursor:pointer;
+  border:0; border-radius:8px; background:var(--ink); color:var(--paper);
+}
+.hero-search input:focus-visible, .hero-search button:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
 .scroll-quiet{color:var(--ink-faint); margin-left:14px}
 
 /* ---------- beats ---------- */
@@ -372,7 +384,12 @@ html.reveal .beat-graphic.revealed .trend-bar{transform:none}
   .waffle-grid{gap:2px}
   .waffle-grid.house{max-width:340px}
   .waffle-grid.senate{max-width:240px}
-  .hero{padding-top:48px}
+  .hero{padding-top:48px; display:flex; flex-direction:column}
+  /* On a phone the search comes straight after the headline, above the
+     fold; the hero number follows it. */
+  .hero > *{order:2}
+  .hero > .kicker, .hero > h1{order:0}
+  .hero > .hero-search{order:1; margin:0 0 28px}
   .rank-row{grid-template-columns:minmax(0, 1.2fr) 1fr auto}
   .rest-beat{padding:96px 20px}
 }
@@ -415,7 +432,11 @@ html.reveal .beat-graphic.revealed .trend-bar{transform:none}
 <span>Source: FEC filings</span>
 <span>2026 is partial</span>
 </div>
-<p class="scroll-cue"><a href="#beat-waffle">Scroll ↓</a> <span class="scroll-quiet">or <a href="explore/">skip to the data →</a></span></p>
+<form class="hero-search" action="explore/" method="get" role="search">
+<label for="hero-q">Find your member of Congress</label>
+<div class="hero-search-row"><input type="search" id="hero-q" name="q" placeholder="Name, state, or district — e.g. Stevens, MI, or MI-11" autocomplete="off"><button type="submit">Search</button></div>
+</form>
+<p class="scroll-cue"><a href="#beat-waffle">Or read the story ↓</a> <span class="scroll-quiet">or <a href="explore/">skip to the data →</a></span></p>
 </header>
 
 <!-- Beat 1 — each chamber, separately -->
@@ -581,8 +602,8 @@ html.reveal .beat-graphic.revealed .trend-bar{transform:none}
 <footer>
 <div class="wrap">
 <p class="foot-fresh">Data through Nov 03, 2026 — 2026 is partial. Full coverage dates in the methodology.</p>
-<details class="foot-coverage"><summary>Coverage end dates — 2026 is partial</summary><p>Data as of — committee money through Oct 14, 2026; individual / self-funding / topline through Oct 14, 2026; independent expenditures through Nov 03, 2026. 2026 is partial. Generated 2026-12-02 19:22 UTC.</p></details>
-<p>Data as of 2026-11-22. Source: FEC bulk filings (weball, pas2, committee master, independent-expenditure files) — see <a href="methodology/">Methodology</a>. Dataset md5: <code>f7f9a3ac93f5675c8b64eee78872056b</code>. Generated 2026-12-02 19:22 UTC.</p>
+<details class="foot-coverage"><summary>Coverage end dates — 2026 is partial</summary><p>Data as of — committee money through Oct 14, 2026; individual / self-funding / topline through Oct 14, 2026; independent expenditures through Nov 03, 2026. 2026 is partial. Generated 2026-12-02 19:30 UTC.</p></details>
+<p>Data as of 2026-11-22. Source: FEC bulk filings (weball, pas2, committee master, independent-expenditure files) — see <a href="methodology/">Methodology</a>. Dataset md5: <code>f7f9a3ac93f5675c8b64eee78872056b</code>. Generated 2026-12-02 19:30 UTC.</p>
 <p>Next cycle: 2028. The Receipts is a voter guide for 2028 — every figure traces to an FEC filing, and the method for every column is written down in the methodology.</p>
 </div>
 </footer>

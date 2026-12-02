@@ -276,15 +276,72 @@ def check_layout(audit, label, mode, found, wide):
     )
 
 
+EXPLORE_LAYOUT_JS = r"""
+async () => {
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const drawer = document.getElementById('detail');
+  const closed = getComputedStyle(drawer).display;
+  const controls = [...document.querySelectorAll('.explore-search select, .explore-search .btn')]
+    .filter(el => el.offsetParent !== null);
+  const short = controls.filter(el => el.getBoundingClientRect().height < 44).length;
+  const overflow = document.documentElement.scrollWidth > document.documentElement.clientWidth + 1;
+  document.querySelector('#explore-table tbody tr').click();
+  await sleep(400);
+  const open = getComputedStyle(drawer);
+  return {closed, openDisplay: open.display, openPosition: open.position,
+          controls: controls.length, short, overflow};
+}
+"""
+
+
+def read_explore(explore_path, screen):
+    """Load Explore on the screen; its layout, the drawer closed and open."""
+    with screen_tab(screen) as tab:
+        errors = []
+        tab.on('pageerror', lambda error: errors.append(str(error)))
+        tab.goto(explore_path.resolve().as_uri())
+        tab.wait_for_timeout(600)
+        found = tab.evaluate(EXPLORE_LAYOUT_JS)
+        if errors:
+            raise RuntimeError(f'page errors: {errors}')
+        return found
+
+
+def check_explore(audit, explore_path, screen):
+    """No sideways scroll, real tap targets, and the drawer an overlay."""
+    label = f'explore layout ({screen.tag})'
+    try:
+        found = read_explore(explore_path, screen)
+    except Exception as e:  # noqa: BLE001 - report as a failed check
+        audit.check(label, False, str(e)[:2000])
+        return
+    audit.check(f'{label}: no sideways scroll', not found['overflow'])
+    audit.check(
+        f'{label}: every control is a 44px tap target',
+        found['controls'] > 0 and found['short'] == 0,
+        f'{found["short"]} of {found["controls"]} controls under 44px',
+    )
+    audit.check(
+        f'{label}: the member drawer is hidden until opened, then an overlay',
+        found['closed'] == 'none'
+        and found['openDisplay'] != 'none'
+        and found['openPosition'] == 'fixed',
+        f'closed {found["closed"]}; open {found["openDisplay"]}, {found["openPosition"]}',
+    )
+
+
 def story_layout(audit, site):
-    """story layout on a phone and on a desktop (Chromium)"""
+    """story and explore layout on a phone and on a desktop (Chromium)"""
     check_story(audit, site.story.path, CHROMIUM_PHONE)
     check_story(audit, site.story.path, DESKTOP)
+    check_explore(audit, site.explore.path, CHROMIUM_PHONE)
+    check_explore(audit, site.explore.path, DESKTOP)
 
 
 def story_layout_webkit(audit, site):
-    """story layout under WebKit with the iPhone 15 profile"""
+    """story and explore layout under WebKit with the iPhone 15 profile"""
     check_story(audit, site.story.path, WEBKIT_IPHONE)
+    check_explore(audit, site.explore.path, WEBKIT_IPHONE)
 
 
 def deterministic(audit, site):

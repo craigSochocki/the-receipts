@@ -55,7 +55,7 @@
 
 .method-stamp {
   font-size: 13.5px;
-  color: var(--ink-faint, #7d7668);
+  color: var(--ink-faint, #716a5c);
   border-top: 1px solid var(--hairline, #d9d2c2);
   border-bottom: 1px solid var(--hairline, #d9d2c2);
   padding: 12px 0;
@@ -193,7 +193,7 @@
   font-size: 12px;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: var(--ink-faint, #7d7668);
+  color: var(--ink-faint, #716a5c);
   font-weight: 700;
 }
 
@@ -252,12 +252,12 @@
 
 .method-dot-judged {
   background: transparent;
-  box-shadow: inset 0 0 0 1.5px var(--ink-faint, #7d7668);
+  box-shadow: inset 0 0 0 1.5px var(--ink-faint, #716a5c);
 }
 
 .method-dot-uncalled {
   background: transparent;
-  border: 1.5px dashed var(--ink-faint, #7d7668);
+  border: 1.5px dashed var(--ink-faint, #716a5c);
   box-shadow: none;
 }
 
@@ -266,7 +266,7 @@
   margin-top: 48px;
   padding-top: 18px;
   font-size: 13.5px;
-  color: var(--ink-faint, #7d7668);
+  color: var(--ink-faint, #716a5c);
 }
 
 .method-footer p {
