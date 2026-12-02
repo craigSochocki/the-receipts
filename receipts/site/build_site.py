@@ -527,12 +527,6 @@ def main():
         script_tag(template('story.js')),
         NAV['story'],
     )
-    story = story.replace(
-        '%%US_STATES_JSON%%', settings().paths.us_states_geometry.read_text().strip()
-    )
-    story = story.replace(
-        '%%US_DISTRICTS_JSON%%', settings().paths.us_districts_geometry.read_text().strip()
-    )
     write_page(site_dir / 'index.html', finish(story, shared))
 
     explore_scripts = (

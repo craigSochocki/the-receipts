@@ -203,7 +203,6 @@ function encodePerson(p) {
 
 const RAW = PEOPLE.map(encodePerson);
 const OPP = {};
-const GEO = { type: 'FeatureCollection', features: [] };
 
 /* ---- stub DOM ---- */
 function makeElement() {
@@ -245,8 +244,6 @@ export function loadPage(options = {}) {
     'receipts-cols': COLS,
     'receipts-data': RAW,
     'opp-data': OPP,
-    'us-states': GEO,
-    'us-districts': GEO,
   };
   const documentStub = {
     getElementById(id) {
