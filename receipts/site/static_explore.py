@@ -174,11 +174,12 @@ def money_cell(value):
 def table_row_html(person):
     """One row in the default view."""
     cells = [
-        f'<td class="name">{member_cell(person)}</td>',
-        f'<td>{fmt_tier_badge(person)}</td>',
-        f'<td class="num">{money_cell(person["total_accepted_career"])}</td>',
-        f'<td class="num">{money_cell(person["aipac_pac_direct_career"])}</td>',
-        f'<td class="num">{money_cell(person["corporate_pac_career"])}</td>',
+        f'<td class="name" data-label="Member">{member_cell(person)}</td>',
+        f'<td data-label="Verdict">{fmt_tier_badge(person)}</td>',
+        f'<td class="num" data-label="Total">{money_cell(person["total_accepted_career"])}</td>',
+        f'<td class="num" data-label="AIPAC $">{money_cell(person["aipac_pac_direct_career"])}</td>',
+        f'<td class="num" data-label="Corporate PAC $">'
+        f'{money_cell(person["corporate_pac_career"])}</td>',
     ]
     return f'<tr data-key="{esc_html(person["person_key"])}">' + ''.join(cells) + '</tr>'
 

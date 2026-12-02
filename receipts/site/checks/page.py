@@ -6,7 +6,7 @@ import re
 from receipts.site.expectations import site_expectations
 
 PAYLOAD_IDS = {
-    'story': ('story-data', 'us-states', 'us-districts'),
+    'story': ('story-data',),
     'explore': ('receipts-cols', 'receipts-data', 'opp-data'),
     'methodology': (),
 }

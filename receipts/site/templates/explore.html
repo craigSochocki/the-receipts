@@ -14,9 +14,8 @@
        - PAGE_STYLE filled with explore.css; PAGE_SCRIPTS with the
          payload tags and explore.js. No d3 / Plot / Scrollama needed
          on this page: the waffles and hemicycles are hand-built
-         SVG/DOM from the embedded data, and the geometry embeds
-         (us-states / us-districts) are NOT needed here — the district
-         map stays in the Story.
+         SVG/DOM from the embedded data; the district map stays in the
+         Story, drawn at build time.
      Element ids below are the contract explore.js binds to; renaming
      one means renaming it in explore.js and static_explore.py too.
 -->
@@ -26,13 +25,8 @@
   <p class="explore-lede">The whole tracker, searchable. Start with your member of Congress, then filter, sort, and open any row for the full breakdown.</p>
   <p class="explore-stamp">Source: FEC filings. Data as of %%DATA_AS_OF%%. Dataset md5: <code>%%DATASET_MD5%%</code></p>
 
-  <!-- Step 1 · Overview: one panel per chamber, never combined. -->
-  <section id="explore-overview" aria-label="Overview by chamber">
-    %%EXPLORE_OVERVIEW%%
-  </section>
-
-  <!-- Step 2 · Search first: the hero, then the quick filters. -->
-  <section class="explore-search" aria-label="Find your member of Congress">
+  <!-- Search first: the hero, then the quick filters. -->
+  <section class="explore-search" id="search" aria-label="Find your member of Congress">
     <label for="q">Find your member of Congress…</label>
     <input type="search" id="q" placeholder="Name, state, or district — e.g. Stevens, MI, or MI-11" aria-label="Search by name, state, or district" autocomplete="off">
     <p class="search-hint">Try a name, a state (“Michigan”), or a seat (“MI-11”). The table below updates as you type.</p>
@@ -59,6 +53,12 @@
     </div>
     <div class="chips" id="filter-chips"></div>
   </section>
+
+  <!-- The overview: one panel per chamber, never combined. -->
+  <section id="explore-overview" aria-label="Overview by chamber">
+    %%EXPLORE_OVERVIEW%%
+  </section>
+
 
   <nav class="tabs explore-tabs" id="explore-tabs" role="tablist" aria-label="Explore views" tabindex="-1">
     <button role="tab" aria-selected="true" data-view="table">Table</button>

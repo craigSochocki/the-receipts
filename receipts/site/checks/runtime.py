@@ -155,7 +155,18 @@ async () => {
     window.scrollTo(0, y);
     await sleep(60);
   }
-  await sleep(900);
+  await sleep(300);
+  // Every chart has been passed: each must be marked revealed. Then each
+  // is read where a reader sees it, back on screen, since an engine may
+  // not run a transition for an element off screen (WebKit holds it).
+  const marked = graphics.filter(g => !document.documentElement.classList.contains('reveal')
+    || g.classList.contains('revealed')).length;
+  let shown = 0;
+  for (const g of graphics) {
+    g.scrollIntoView({block: 'center'});
+    await sleep(800);
+    if (parseFloat(getComputedStyle(g).opacity) > 0.99) shown++;
+  }
   const placement = [...document.querySelectorAll('.beat')].map(beat => {
     const chart = beat.querySelector('.beat-graphic').getBoundingClientRect();
     const card = beat.querySelector('.story-step .card').getBoundingClientRect();
@@ -169,7 +180,8 @@ async () => {
     belowFold: belowFold.length,
     waitingBelowFold,
     charts: graphics.length,
-    shown: graphics.filter(g => parseFloat(getComputedStyle(g).opacity) > 0.99).length,
+    marked,
+    shown,
     beats: placement.length,
     beside: placement.filter(p => p.beside).length,
     above: placement.filter(p => p.above).length,
@@ -270,21 +282,78 @@ def check_layout(audit, label, mode, found, wide):
         f'{found[where]} of {found["beats"]} beats',
     )
     audit.check(
-        f'{label}: every chart is fully shown once read ({mode})',
-        found['shown'] == found['charts'] and found['charts'] > 0,
-        f'{found["shown"]} of {found["charts"]} charts',
+        f'{label}: every chart passed is revealed, and fully shown in view ({mode})',
+        found['marked'] == found['charts'] == found['shown'] and found['charts'] > 0,
+        f'{found["marked"]} revealed, {found["shown"]} shown, of {found["charts"]} charts',
+    )
+
+
+EXPLORE_LAYOUT_JS = r"""
+async () => {
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const drawer = document.getElementById('detail');
+  const closed = getComputedStyle(drawer).display;
+  const controls = [...document.querySelectorAll('.explore-search select, .explore-search .btn')]
+    .filter(el => el.offsetParent !== null);
+  const short = controls.filter(el => el.getBoundingClientRect().height < 44).length;
+  const overflow = document.documentElement.scrollWidth > document.documentElement.clientWidth + 1;
+  document.querySelector('#explore-table tbody tr').click();
+  await sleep(400);
+  const open = getComputedStyle(drawer);
+  return {closed, openDisplay: open.display, openPosition: open.position,
+          controls: controls.length, short, overflow};
+}
+"""
+
+
+def read_explore(explore_path, screen):
+    """Load Explore on the screen; its layout, the drawer closed and open."""
+    with screen_tab(screen) as tab:
+        errors = []
+        tab.on('pageerror', lambda error: errors.append(str(error)))
+        tab.goto(explore_path.resolve().as_uri())
+        tab.wait_for_timeout(600)
+        found = tab.evaluate(EXPLORE_LAYOUT_JS)
+        if errors:
+            raise RuntimeError(f'page errors: {errors}')
+        return found
+
+
+def check_explore(audit, explore_path, screen):
+    """No sideways scroll, real tap targets, and the drawer an overlay."""
+    label = f'explore layout ({screen.tag})'
+    try:
+        found = read_explore(explore_path, screen)
+    except Exception as e:  # noqa: BLE001 - report as a failed check
+        audit.check(label, False, str(e)[:2000])
+        return
+    audit.check(f'{label}: no sideways scroll', not found['overflow'])
+    audit.check(
+        f'{label}: every control is a 44px tap target',
+        found['controls'] > 0 and found['short'] == 0,
+        f'{found["short"]} of {found["controls"]} controls under 44px',
+    )
+    audit.check(
+        f'{label}: the member drawer is hidden until opened, then an overlay',
+        found['closed'] == 'none'
+        and found['openDisplay'] != 'none'
+        and found['openPosition'] == 'fixed',
+        f'closed {found["closed"]}; open {found["openDisplay"]}, {found["openPosition"]}',
     )
 
 
 def story_layout(audit, site):
-    """story layout on a phone and on a desktop (Chromium)"""
+    """story and explore layout on a phone and on a desktop (Chromium)"""
     check_story(audit, site.story.path, CHROMIUM_PHONE)
     check_story(audit, site.story.path, DESKTOP)
+    check_explore(audit, site.explore.path, CHROMIUM_PHONE)
+    check_explore(audit, site.explore.path, DESKTOP)
 
 
 def story_layout_webkit(audit, site):
-    """story layout under WebKit with the iPhone 15 profile"""
+    """story and explore layout under WebKit with the iPhone 15 profile"""
     check_story(audit, site.story.path, WEBKIT_IPHONE)
+    check_explore(audit, site.explore.path, WEBKIT_IPHONE)
 
 
 def deterministic(audit, site):

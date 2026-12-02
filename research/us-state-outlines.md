@@ -76,3 +76,70 @@ for (const f of fc.features) {
 fs.writeFileSync(process.argv[3], JSON.stringify(out));
 console.log(Object.keys(out).length, 'districts', fs.statSync(process.argv[3]).size, 'bytes');
 ```
+
+**Clipped to land (Dec 2, 2026).** TIGER district polygons include water: the Great Lakes, bays and
+the ocean out to the three-mile line. Drawn as they were, districts covered Lake Michigan and
+spilled past the coastline, so the district map did not follow the state outlines (which are the
+us-atlas cartographic, land-only shapes). Each district was intersected with its own state's
+outline in the shared Albers frame (shapely 2.2.0, used for this conversion only, not a project
+dependency); `cx`/`cy` became a point inside the clipped shape. One district lost most of its drawn
+area, CA-11, whose TIGER polygon is mostly San Francisco Bay and ocean. No figure depends on the
+geometry.
+
+```sh
+python3 -I clip.py us_districts_albers.json us_states_albers.json us_districts_albers.clipped.json
+```
+
+```python
+"""Clip each 120th-Congress district (TIGER, water included) to its state's
+land outline (us-atlas, cartographic), both already in the same Albers frame."""
+import json, re, sys
+from shapely.geometry import Polygon, MultiPolygon
+from shapely.ops import unary_union
+from shapely.validation import make_valid
+
+def rings(d):
+    out = []
+    for sub in re.findall(r'M[^M]*', d):
+        nums = [float(x) for x in re.findall(r'-?\d+(?:\.\d+)?', sub)]
+        pts = list(zip(nums[0::2], nums[1::2]))
+        if len(pts) >= 3:
+            out.append(pts)
+    return out
+
+def shape(d):
+    # even-odd fill: symmetric difference of all rings, as the SVG renders it
+    geom = None
+    for r in rings(d):
+        p = make_valid(Polygon(r))
+        geom = p if geom is None else geom.symmetric_difference(p)
+    return make_valid(geom)
+
+def path(geom):
+    polys = [geom] if isinstance(geom, Polygon) else [g for g in getattr(geom, 'geoms', []) if isinstance(g, Polygon)]
+    parts = []
+    for p in polys:
+        for ring in [p.exterior, *p.interiors]:
+            c = list(ring.coords)[:-1]
+            if len(c) < 3:
+                continue
+            parts.append('M' + 'L'.join(f'{x:.1f},{y:.1f}' for x, y in c) + 'Z')
+    return ''.join(parts)
+
+districts = json.load(open(sys.argv[1]))
+states = json.load(open(sys.argv[2]))
+land = {code: shape(v['d']).buffer(0) for code, v in states.items()}
+out, report = {}, []
+for key, v in sorted(districts.items()):
+    code = key.split('-')[0]
+    geom = shape(v['d']).buffer(0)
+    if code in land:
+        clipped = geom.intersection(land[code])
+        if clipped.area < 0.2 * geom.area:
+            report.append((key, round(geom.area, 1), round(clipped.area, 1)))
+        geom = clipped
+    c = geom.representative_point()
+    out[key] = {'d': path(geom), 'cx': round(c.x, 1), 'cy': round(c.y, 1)}
+json.dump(out, open(sys.argv[3], 'w'), separators=(',', ':'))
+print(len(out), 'districts; lost >80% of area:', report)
+```
