@@ -149,7 +149,9 @@ async () => {
   const belowFold = graphics.filter(g => g.getBoundingClientRect().top > window.innerHeight);
   const waitingBelowFold = belowFold.filter(g => parseFloat(getComputedStyle(g).opacity) < 0.05).length;
   const total = document.body.scrollHeight;
-  for (let y = 0; y <= total; y += Math.round(window.innerHeight * 0.6)) {
+  // Jumps of a screen and a half, as a fast fling or an anchor link
+  // would: a chart scrolled straight past must still end up revealed.
+  for (let y = 0; y <= total; y += Math.round(window.innerHeight * 1.5)) {
     window.scrollTo(0, y);
     await sleep(60);
   }

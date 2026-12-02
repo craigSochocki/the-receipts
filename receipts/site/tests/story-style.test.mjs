@@ -5,7 +5,8 @@
 //   phone stacks them in one column.
 // - One light reveal per chart, and only when story.js turns it on
 //   (html.reveal): without JS, with reduced motion, or in print, every
-//   chart is simply there. story.js checks the reduced-motion query.
+//   chart is simply there. story.js checks the reduced-motion query,
+//   and a chart the reader jumped past is revealed, never left hidden.
 // - Cards are always visible: no rule hides a story card.
 // - The waffle: House and Senate are separate grids; a flagged seat is
 //   black with a centre dot in its own party's colour; the amber accent
@@ -64,9 +65,11 @@ test('reduced motion: story.js never turns the reveal on, and transitions die in
   assert.match(m[1], /transition\s*:\s*none/);
 });
 
-test('a chart reveals once and is never hidden again', () => {
-  assert.match(JS, /observer\.unobserve\(entry\.target\)/);
+test('a chart reveals once, never hides again, and a chart jumped past is revealed too', () => {
   assert.doesNotMatch(JS, /classList\.remove\('revealed'\)/);
+  // The test is the chart's top against a line on screen, not a
+  // visibility ratio, so a chart already above the screen qualifies.
+  assert.match(JS, /getBoundingClientRect\(\)\.top >= line/);
 });
 
 test('story cards are always visible', () => {

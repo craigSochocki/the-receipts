@@ -8,9 +8,8 @@
 
    The script adds two things. Each chart gets one light reveal the
    first time it scrolls into view: it fades up and its bars grow from
-   their baseline (style.css, html.reveal). Without JavaScript, with
-   reduced motion, or without IntersectionObserver there is no reveal
-   and every chart is simply there. And the district finder under the
+   their baseline (style.css, html.reveal). Without JavaScript or with
+   reduced motion there is no reveal and every chart is simply there. And the district finder under the
    map reads the embedded #story-data payload. */
 
 function loadStoryData(){
@@ -40,24 +39,41 @@ function storyReducedMotion(){
 }
 
 function canReveal(){
-  return !storyReducedMotion() && typeof IntersectionObserver !== 'undefined';
+  return !storyReducedMotion() && typeof requestAnimationFrame !== 'undefined';
 }
 
-/* A chart is revealed once, when a fifth of it is in view, and stays
-   revealed: scrolling back never replays it. */
+/* A chart is revealed once its top has come within the lower edge of
+   the screen, and stays revealed: scrolling back never replays it. The
+   test runs on every scroll frame and asks only where the top is, so a
+   chart the reader jumped past (a fast fling, an anchor link) is
+   revealed too, never left hidden above the screen. */
 function initReveal(){
   if(!canReveal()) return;
-  const charts = document.querySelectorAll('.beat-graphic');
-  if(!charts.length) return;
+  let pending = Array.from(document.querySelectorAll('.beat-graphic'));
+  if(!pending.length) return;
   document.documentElement.classList.add('reveal');
-  const observer = new IntersectionObserver(entries=>{
-    entries.forEach(entry=>{
-      if(!entry.isIntersecting) return;
-      entry.target.classList.add('revealed');
-      observer.unobserve(entry.target);
+  let queued = false;
+  const revealReached = ()=>{
+    queued = false;
+    const line = window.innerHeight * 0.85;
+    pending = pending.filter(chart=>{
+      if(chart.getBoundingClientRect().top >= line) return true;
+      chart.classList.add('revealed');
+      return false;
     });
-  }, {threshold: 0.2});
-  charts.forEach(chart=>observer.observe(chart));
+    if(!pending.length){
+      window.removeEventListener('scroll', queue);
+      window.removeEventListener('resize', queue);
+    }
+  };
+  const queue = ()=>{
+    if(queued) return;
+    queued = true;
+    requestAnimationFrame(revealReached);
+  };
+  window.addEventListener('scroll', queue, {passive: true});
+  window.addEventListener('resize', queue);
+  queue();
 }
 
 /* ---- find your district ---- */
