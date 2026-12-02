@@ -65,6 +65,7 @@ paths:
   run_history: data/source/run_history.csv
   roster_facts: data/source/roster_facts.yaml
   primary_targets: data/intermediate/primary-targets.md
+  archive: data/archive  # one folder per archived run (receipts/store/archive.py)
 
 # Date of the pinned FEC snapshot the money came from; carried on every
 # dataset row.

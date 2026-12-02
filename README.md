@@ -253,7 +253,7 @@ source `docs/` on `master`). Each page carries a visible "Data as of" stamp
 
 ## Automation (GitHub Actions)
 
-Three workflows in `.github/workflows/`:
+Four workflows in `.github/workflows/`:
 
 - **`ci.yml` — CI on push and pull request to `master`.** Checks out the
   repo, sets up Python 3.12, installs `requirements.txt`, stages the
@@ -272,6 +272,16 @@ Three workflows in `.github/workflows/`:
 - **`fec-snapshot.yml` — manual, and called by the refresh.** Downloads the live FEC bulk files once
   and publishes them as an immutable `fec-bulk-<date>` Release (raw
   files + `SHA256SUMS` + `PROVENANCE.tsv`). It does not touch the dataset.
+- **`fec-archive.yml` — the run archive, on `master`.** When a push to
+  `master` changes the dataset or the baseline (or by hand), it stages the
+  pinned snapshot, rebuilds, checks the rebuild reproduces the committed
+  dataset, and publishes every store table and dbt model as Parquet in an
+  immutable `run-<snapshot date>-<commit>` Release (one tar plus
+  `MANIFEST.tsv`: rows and sha256 per file, the commit and the snapshots).
+  `python3 -m receipts.store.archive <tag>` writes the same archive locally
+  to `data/archive/run=<tag>/`. Unpack several runs into `data/archive/` and
+  `read_parquet('data/archive/*/main.person_money.parquet', hive_partitioning = true)`
+  reads a table across runs, the run as a column.
 - **`fec-refresh.yml` — weekly, Sundays 09:17 UTC (04:17 ET).** Also runs
   on demand (Actions → FEC refresh → Run workflow, or push a branch named
   `refresh-now`). It automates the reviewed path above:

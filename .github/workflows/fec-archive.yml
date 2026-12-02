@@ -1,0 +1,110 @@
+# Archives each accepted run: rebuilds the dataset on master from its pinned
+# FEC snapshot, checks the rebuild reproduces the committed dataset, and
+# publishes every store table and model as Parquet in an immutable Release
+# (run-<snapshot date>-<commit>: one tar plus MANIFEST.tsv). Public, as the
+# FEC snapshots are (Craig's decision). Never touches the repo.
+
+name: Run archive
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - congress-money-tracker.json
+      - data/source/baseline.json
+  workflow_dispatch:
+
+permissions:
+  contents: write  # create the Release
+
+concurrency:
+  group: run-archive
+  cancel-in-progress: false
+
+jobs:
+  archive:
+    name: Archive the run
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Check out repo
+        uses: actions/checkout@v4
+
+      - name: Name the run
+        id: run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          snapshot=$(python3 -c "import json; print(json.load(open('data/source/baseline.json'))['_snapshot'])")
+          tag="run-${snapshot#fec-bulk-}-${GITHUB_SHA::7}"
+          echo "snapshot=$snapshot" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "taken=true" >> "$GITHUB_OUTPUT"
+            echo "$tag already exists; runs are immutable."
+          fi
+
+      - name: Set up Python 3.12
+        if: steps.run.outputs.taken != 'true'
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            constraints.txt
+            pyproject.toml
+
+      - name: Install dependencies
+        if: steps.run.outputs.taken != 'true'
+        run: pip install -r requirements.txt
+
+      - name: Stage the pinned FEC snapshot
+        if: steps.run.outputs.taken != 'true'
+        run: ./fetch_snapshot.sh
+
+      - name: Rebuild dataset
+        if: steps.run.outputs.taken != 'true'
+        run: python3 receipts/rebuild.py
+
+      - name: Fail if rebuild differs from committed dataset
+        if: steps.run.outputs.taken != 'true'
+        run: |
+          if ! git diff --exit-code -- congress-money-tracker.csv congress-money-tracker.json congress-money-tracker-cycles.csv; then
+            echo "::error::Rebuild did not reproduce the committed dataset; not archiving a run that differs from master."
+            exit 1
+          fi
+
+      - name: Export the store
+        if: steps.run.outputs.taken != 'true'
+        run: |
+          set -euo pipefail
+          tag="${{ steps.run.outputs.tag }}"
+          python3 -m receipts.store.archive "$tag" "$GITHUB_SHA"
+          tar -C data/archive -cf "$tag.tar" "run=$tag"
+          cp "data/archive/run=$tag/MANIFEST.tsv" MANIFEST.tsv
+          ls -l "$tag.tar"
+
+      - name: Publish Release
+        if: steps.run.outputs.taken != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="${{ steps.run.outputs.tag }}"
+          snapshot="${{ steps.run.outputs.snapshot }}"
+          {
+            echo "Every store table and dbt model of the dataset at $GITHUB_SHA, rebuilt from the FEC snapshot [$snapshot](https://github.com/$GITHUB_REPOSITORY/releases/tag/$snapshot), as Parquet."
+            echo
+            echo "Unpack runs side by side and query a table across them, the run as a partition:"
+            echo "\`tar -xf $tag.tar -C data/archive\`, then"
+            echo "\`read_parquet('data/archive/*/main.person_money.parquet', hive_partitioning = true)\`."
+            echo "MANIFEST.tsv lists each file's rows and sha256."
+          } > notes.md
+          gh release create "$tag" "$tag.tar" MANIFEST.tsv \
+            --title "Run $tag" \
+            --notes-file notes.md \
+            --target "$GITHUB_SHA" \
+            --latest=false
