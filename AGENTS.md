@@ -101,7 +101,7 @@ the-receipts/
 │   │                          # committee) and the scripts that read them:
 │   │                          # other_committees.py, all_ie.py,
 │   │   │                          # resolved_spending.py;
-│   │                          # models.py runs dbt
+│   │                          # models.py runs dbt; archive.py exports a run
 │   ├── fec/                   # one typed reader per FEC bulk file
 │   │                          # (weball, cm, pas2, independent expenditures)
 │   ├── ingest/                # pulls from FEC bulk + API:
@@ -133,6 +133,8 @@ the-receipts/
 │   ├── intermediate/          # regenerable staging files, GITIGNORED —
 │   │                          # rebuild.py recreates them all
 │   ├── snapshots/             # local dataset backups, GITIGNORED
+│   ├── archive/               # run archives as Parquet, GITIGNORED —
+│   │                          # published as run-* Releases
 │   └── evidence/              # one-off API dumps from spot checks
 ├── research/                  # pull logs, verification notes, source research
 ├── dbt/                       # SQL models over the store, and their tests
@@ -318,7 +320,7 @@ Every build reports back with evidence, not adjectives:
 
 ## 8. Automation (GitHub Actions)
 
-Three workflows in `.github/workflows/` (see `README.md`, "Automation
+Four workflows in `.github/workflows/` (see `README.md`, "Automation
 (GitHub Actions)", for the operator-facing version):
 
 - **`ci.yml`** — push + pull request to `master`. Checkout, Python 3.12,
@@ -341,6 +343,12 @@ Three workflows in `.github/workflows/` (see `README.md`, "Automation
   an immutable `fec-bulk-<date>` Release (raw files + `SHA256SUMS` +
   `PROVENANCE.tsv`). Public FEC data; Craig approved publishing these
   snapshots. Does not touch the dataset.
+- **`fec-archive.yml`** — on a push to `master` that changes the dataset
+  or the baseline, or by hand. Rebuilds from the pinned snapshot, fails
+  unless the rebuild reproduces the committed dataset, and publishes every
+  store table and dbt model as Parquet (`receipts/store/archive.py`) in an
+  immutable `run-<snapshot date>-<commit>` Release. Public, like the FEC
+  snapshots (Craig's decision). Never touches the repo.
 - **`fec-refresh.yml`** — weekly (Sundays 09:17 UTC), on demand, or on
   a push to `refresh-now`. Automates §5 step 2a: snapshot today's bulk
   and candidate files (via `fec-snapshot.yml`), stage them, set
