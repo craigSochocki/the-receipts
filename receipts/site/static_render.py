@@ -191,15 +191,18 @@ def story_texts(dataset):
         ),
         'rest': 'The money is real. The question is what it buys.',
         'member': (
-            f'<b>{esc_html(member["name"])}</b> took '
+            f'<b>{esc_html(member["name"])}</b> had '
             f'<b>{member["split"]["rounded"]["dirty"]}</b> in dirty money in '
             f'{member["trend"][-1]["cycle"]} — the most of anyone in the dataset — '
-            'almost all of it UDP benefit: '
-            f'<b>{member["split"]["rounded"]["udp_benefit"]}</b> spent on the '
-            f'{member["trend"][-1]["cycle"]} Senate race, against '
-            f'<b>{member["split"]["rounded"]["individual"]}</b> raised '
-            'from individuals.'
-            + (' She is not returning to Congress.' if not member['returning'] else '')
+            'and almost none of it reached the campaign: UDP spent '
+            f'<b>{member["split"]["rounded"]["udp_benefit"]}</b> on its own in the '
+            f'{member["trend"][-1]["cycle"]} Senate race. Individuals gave '
+            f'<b>{member["split"]["rounded"]["individual"]}</b>.'
+            + (
+                f' {esc_html(member["name"].split()[-1])} is not returning to Congress.'
+                if not member['returning']
+                else ''
+            )
         ),
         'member_trend': (
             'It was not always like this. Dirty money by election: '
@@ -207,9 +210,9 @@ def story_texts(dataset):
             + f', the {member["race_chamber"]} race.'
         ),
         'member_zoom': (
-            f'Zoom back out to the {member["race_chamber"]}. The incoming member who took '
-            f'the most dirty money, <b>{esc_html(zoom["top"][0]["name"])}</b>, took '
-            f'<b>{zoom["top"][0]["rounded"]}</b> — {esc_html(member["name"].split()[-1])} took more than '
+            f'Zoom back out to the {member["race_chamber"]}. The incoming member with '
+            f'the most dirty money, <b>{esc_html(zoom["top"][0]["name"])}</b>, had '
+            f'<b>{zoom["top"][0]["rounded"]}</b> — {esc_html(member["name"].split()[-1])} had more than '
             f'<b>{int(ratio)} times</b> that. The {member["race_chamber"]} median is '
             f'<b>{zoom["median_rounded"]}</b>.'
         ),
@@ -222,7 +225,7 @@ def story_texts(dataset):
         ),
         'targets': (
             f"What's next: <b>{targets_total}</b> incoming members whose seat is on the "
-            f'ballot in {data["meta"]["next_cycle"]} and who took dirty money. The top '
+            f'ballot in {data["meta"]["next_cycle"]} and who have dirty money since their last election. The top '
             f'eight are listed — <b>{esc_html(data["targets"][0]["name"])}</b> first, '
             f'at <b>{data["targets"][0]["rounded"]}</b>.'
         ),
@@ -420,6 +423,8 @@ def story_slots(dataset):
     member = data['member']
     return {
         '%%HERO_NUMBER%%': data['hero']['dirty_total_rounded'],
+        '%%HERO_GIVEN%%': data['hero']['given_rounded'],
+        '%%HERO_SPENT%%': data['hero']['spent_rounded'],
         '%%HERO_FLAGGED%%': (
             f'{data["hero"]["flagged"]} of the {data["hero"]["members"]} incoming members '
             'are flagged — any AIPAC direct dollar or UDP benefit dollar since '
@@ -525,8 +530,8 @@ def fmt_tier_badge(person):
     if tier == 'below_threshold':
         return f'<span class="badge below">Below threshold · {fmt_money(record["corp"])}</span>'
     flag = (
-        ' <span class="badge flag" title="Took AIPAC PAC direct money or UDP benefit '
-        'since their last election — flagged under every tolerance preset">AIPAC/UDP</span>'
+        ' <span class="badge flag" title="Took AIPAC PAC direct money or was helped by UDP '
+        'spending since their last election — flagged under every tolerance preset">AIPAC/UDP</span>'
         if record['aipac_udp_flag'] is True
         else ''
     )

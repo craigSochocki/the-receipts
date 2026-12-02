@@ -72,6 +72,10 @@ export const COLS = {
   next_senate_class: 2,
   picker_cycles: [2026, 2024, 2022],
   ie_span: '2022–2026',
+  presets: {
+    balanced: { corp_amount: 100000, corp_share: 0.05 },
+    lenient: { corp_amount: 250000, corp_share: 0.1 },
+  },
   csv: [...SCALARS, 'per_cycle'],
 };
 

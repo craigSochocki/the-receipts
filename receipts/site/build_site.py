@@ -518,6 +518,10 @@ def main():
         'next_senate_class': regular_senate_class(settings().cycles.next),
         'picker_cycles': settings().cycles.picker,
         'ie_span': cycle_tokens()['%%IE_SPAN%%'],
+        'presets': {
+            name: {'corp_amount': preset.corp_amount, 'corp_share': preset.corp_share}
+            for name, preset in settings().verification.tolerance_presets.items()
+        },
         'csv': csv_cols,
     }
     dataset_md5 = hashlib.md5(settings().paths.dataset_json.read_bytes()).hexdigest()

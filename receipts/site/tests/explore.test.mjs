@@ -77,7 +77,7 @@ test('drawer opens via ?member= and closes again', () => {
   const sheet = page.eval("document.getElementById('detail-sheet').innerHTML");
   assert.ok(sheet.includes('Alice Adams'));
   assert.ok(sheet.includes('AIPAC PAC direct'));
-  assert.ok(sheet.includes('Flagged: took AIPAC PAC direct money or UDP benefit money'));
+  assert.ok(sheet.includes('Flagged: took AIPAC PAC direct money or was helped by UDP spending'));
   assert.ok(sheet.includes('fec.gov/data/candidate/H4MI08123'));
   page.eval('closeDetail()');
   assert.equal(page.eval('detailKey'), null);

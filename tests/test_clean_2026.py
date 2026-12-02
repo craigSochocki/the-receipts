@@ -9,6 +9,7 @@ from receipts.domain.clean_2026 import (
     race_label,
     races_and_unopposed,
     tier,
+    tier_without_flag,
     verdict,
 )
 
@@ -58,6 +59,14 @@ def test_tiers_under_a_preset():
     assert tier(False, False, 4000, 10000, PRESET) == 'below_threshold'
     assert tier(True, False, 0, 0, PRESET) == 'clean'
     assert tier(False, False, 6000, 0, PRESET) == 'below_threshold'
+
+
+def test_with_the_flag_off_aipac_and_udp_money_meet_the_same_thresholds():
+    assert tier_without_flag(None, 0, 100, PRESET) is None
+    assert tier_without_flag(False, 10, 100000, PRESET) == 'below_threshold'
+    assert tier_without_flag(False, 6000, 100000, PRESET) == 'dirty'
+    assert tier_without_flag(False, 6000, 1000000, PRESET) == 'below_threshold'
+    assert tier_without_flag(True, 0, 100000, PRESET) == 'clean'
 
 
 def test_any_aipac_or_udp_dollar_flags_a_member():
