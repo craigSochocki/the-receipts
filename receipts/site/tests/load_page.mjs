@@ -1,8 +1,7 @@
-// Loads the shipped site scripts (receipts/site/templates/explore.js,
-// story.js) in a Node vm context with a stubbed document, so the
-// JS unit tests exercise the exact code the page embeds — never a copy.
-// explore.js loads first: story.js reads tierOf / primaryTargets from
-// it, and explore.js ends with init().
+// Loads the shipped Explore script (receipts/site/templates/explore.js)
+// in a Node vm context with a stubbed document, so the JS unit tests
+// exercise the exact code the page embeds — never a copy. explore.js
+// ends with init(), which runs against the stubs.
 //
 // Run: node --test "receipts/site/tests/*.test.mjs"
 // (the bare directory form does not work on this Node build: it tries to
@@ -292,10 +291,7 @@ export function loadPage(options = {}) {
   };
   sandbox.window = sandbox;
   const ctx = vm.createContext(sandbox);
-  // Page order: explore.js first (it ends with init()), then story.js
-  // for the mirrors of its pure helpers (partyLabelPlan, stepAtScroll).
   vm.runInContext(read('explore.js'), ctx, { filename: 'explore.js' });
-  vm.runInContext(read('story.js'), ctx, { filename: 'story.js' });
   return {
     ctx,
     /** Evaluate an expression inside the page context. */

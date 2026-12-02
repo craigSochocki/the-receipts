@@ -251,14 +251,6 @@ def template(name):
     return (TEMPLATES / name).read_text(encoding='utf-8')
 
 
-def vendor_script(name):
-    """A vendored library, inlined; a missing file fails the build loudly."""
-    path = TEMPLATES / 'vendor' / name
-    if not path.exists():
-        raise SystemExit(f'missing vendored library: {path}')
-    return path.read_text(encoding='utf-8')
-
-
 def script_tag(src):
     return f'<script>{src}</script>'
 
@@ -291,7 +283,7 @@ NAV = {
 }
 
 
-def assemble(body, page_style, vendor_scripts, page_scripts, nav):
+def assemble(body, page_style, page_scripts, nav):
     """The shared shell around one page's body fragment.
 
     The shell's own slots are filled before the body goes in, so slot
@@ -301,7 +293,6 @@ def assemble(body, page_style, vendor_scripts, page_scripts, nav):
     html = template('shell.html')
     html = html.replace('%%STYLE%%', template('style.css'))
     html = html.replace('%%PAGE_STYLE%%', page_style)
-    html = html.replace('%%VENDOR_SCRIPTS%%', vendor_scripts)
     html = html.replace('%%PAGE_SCRIPTS%%', page_scripts)
     html = html.replace('%%BODY%%', body)
     for token, href in nav.items():
@@ -530,14 +521,9 @@ def main():
     shared = shared_tokens(dataset_md5, data_as_of, generated_at)
     site_dir = settings().paths.site
 
-    vendor = ''.join(
-        script_tag(vendor_script(name))
-        for name in ('d3.min.js', 'plot.umd.min.js', 'scrollama.min.js')
-    )
     story = assemble(
         render_story_slots(template('story.html'), dataset),
         '',
-        vendor,
         script_tag(template('story.js')),
         NAV['story'],
     )
@@ -558,13 +544,12 @@ def main():
     explore = assemble(
         render_explore_slots(template('explore.html'), dataset),
         template('explore.css'),
-        '',
         explore_scripts,
         NAV['explore'],
     )
     write_page(site_dir / 'explore' / 'index.html', finish(explore, shared))
 
-    methodology = assemble(method_html(dataset), template('method.css'), '', '', NAV['methodology'])
+    methodology = assemble(method_html(dataset), template('method.css'), '', NAV['methodology'])
     write_page(site_dir / 'methodology' / 'index.html', finish(methodology, shared))
 
     log.info(f'rows: {len(rows)}')
